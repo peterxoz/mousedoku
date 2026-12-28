@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#FDF3D7"/>
+  <!-- Soft 2x2 cozy board tiles behind mouse -->
+  <g opacity="0.72">
+    <rect x="44" y="44" width="206" height="206" rx="34" fill="#FCE09B"/>
+    <rect x="262" y="44" width="206" height="206" rx="34" fill="#C6E2B5"/>
+    <rect x="44" y="262" width="206" height="206" rx="34" fill="#B8DBF0"/>
+    <rect x="262" y="262" width="206" height="206" rx="34" fill="#F8C3BE"/>
+  </g>
+  <rect x="44" y="44" width="424" height="424" rx="48" fill="none" stroke="#4A3628" stroke-width="14"/>
+
+  <!-- Cute centered mouse mascot -->
+  <g transform="translate(64, 62) scale(6)">
+    <ellipse cx="32" cy="56" rx="17" ry="4" fill="rgba(58, 38, 22, 0.2)"/>
+    <circle cx="17.5" cy="21" r="11.5" fill="#C8B8A6" stroke="#3F2D20" stroke-width="2.3"/>
+    <circle cx="17.5" cy="21.5" r="6.8" fill="#F4C2C2"/>
+    <circle cx="46.5" cy="21" r="11.5" fill="#C8B8A6" stroke="#3F2D20" stroke-width="2.3"/>
+    <circle cx="46.5" cy="21.5" r="6.8" fill="#F4C2C2"/>
+    <path d="M14 40 C14 25, 22 18, 32 18 C42 18, 50 25, 50 40 C50 50, 42 55, 32 55 C22 55, 14 50, 14 40 Z" fill="#C8B8A6" stroke="#3F2D20" stroke-width="2.3" stroke-linejoin="round"/>
+    <ellipse cx="21.5" cy="39.5" rx="3.4" ry="2.2" fill="#F6B4B8" opacity="0.75"/>
+    <ellipse cx="42.5" cy="39.5" rx="3.4" ry="2.2" fill="#F6B4B8" opacity="0.75"/>
+    <circle cx="24.5" cy="33.5" r="3.1" fill="#2C2017"/>
+    <circle cx="25.5" cy="32.4" r="1.15" fill="#FFFFFF"/>
+    <circle cx="39.5" cy="33.5" r="3.1" fill="#2C2017"/>
+    <circle cx="40.5" cy="32.4" r="1.15" fill="#FFFFFF"/>
+    <ellipse cx="32" cy="39" rx="3.4" ry="2.5" fill="#E58A94" stroke="#3F2D20" stroke-width="1.4"/>
+    <path d="M28.8 43.2 Q32 45.6 35.2 43.2" fill="none" stroke="#3F2D20" stroke-width="1.7" stroke-linecap="round"/>
+    <g stroke="#3F2D20" stroke-width="1.45" stroke-linecap="round" opacity="0.8">
+      <line x1="18" y1="38" x2="7.5" y2="35.5"/>
+      <line x1="17.5" y1="41" x2="7" y2="41.5"/>
+      <line x1="46" y1="38" x2="56.5" y2="35.5"/>
+      <line x1="46.5" y1="41" x2="57" y2="41.5"/>
+    </g>
+    <!-- Little golden cheese wedge held by paws -->
+    <polygon points="24,52 32,43 40,52" fill="#F8C846" stroke="#3F2D20" stroke-width="1.7" stroke-linejoin="round"/>
+    <circle cx="32" cy="49.2" r="1.4" fill="#D99624"/>
+  </g>
+</svg>
