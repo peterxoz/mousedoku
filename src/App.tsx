@@ -50,10 +50,17 @@ export function App() {
   });
   const [openModal, setOpenModal] = useState<'settings' | 'stats' | 'help' | null>(null);
   const [winModalDismissedForId, setWinModalDismissedForId] = useState<string | null>(null);
+  const [winReadyForId, setWinReadyForId] = useState<string | null>(null);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', settings.theme);
   }, [settings.theme]);
+
+  useEffect(() => {
+    if (game.status !== 'won') return;
+    const id = window.setTimeout(() => setWinReadyForId(game.puzzle.id), 460);
+    return () => window.clearTimeout(id);
+  }, [game.status, game.puzzle.id]);
 
   useEffect(() => {
     if (!game.lastError) return;
@@ -91,7 +98,10 @@ export function App() {
   };
 
   const showWinModal =
-    game.status === 'won' && winModalDismissedForId !== game.puzzle.id && screen === 'play';
+    game.status === 'won' &&
+    winReadyForId === game.puzzle.id &&
+    winModalDismissedForId !== game.puzzle.id &&
+    screen === 'play';
 
   return (
     <div className={`app-shell ${screen === 'home' ? 'app-shell--home' : ''}`}>
@@ -130,7 +140,7 @@ export function App() {
       )}
 
       {screen !== 'home' && screen !== 'play' && (
-        <main className="subscreen">
+        <main key={screen} className="subscreen screen-enter">
           <header className="subscreen-header">
             <button
               id="btn-subscreen-back"

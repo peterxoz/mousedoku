@@ -154,12 +154,16 @@ export function StandingMouseMascot({
       <ellipse cx="107" cy="190" rx="14" ry="8" fill="#FFFDF9" stroke="rgba(74,54,40,0.12)" strokeWidth="1.5" />
 
       {/* Curious tilted head */}
-      <g transform="rotate(6 92 70)">
+      <g className="mascot-head" transform="rotate(6 92 70)">
         {/* Big plush round mouse ears */}
-        <circle cx="52" cy="36" r="24" fill={`url(#${gradId})`} />
-        <circle cx="53" cy="37" r="15" fill={mouse.earInner} />
-        <circle cx="130" cy="36" r="24" fill={`url(#${gradId})`} />
-        <circle cx="129" cy="37" r="15" fill={mouse.earInner} />
+        <g className="mascot-ear-left">
+          <circle cx="52" cy="36" r="24" fill={`url(#${gradId})`} />
+          <circle cx="53" cy="37" r="15" fill={mouse.earInner} />
+        </g>
+        <g className="mascot-ear-right">
+          <circle cx="130" cy="36" r="24" fill={`url(#${gradId})`} />
+          <circle cx="129" cy="37" r="15" fill={mouse.earInner} />
+        </g>
 
         {/* Head silhouette */}
         <ellipse cx="91" cy="68" rx="45" ry="39" fill={`url(#${gradId})`} />
@@ -169,18 +173,20 @@ export function StandingMouseMascot({
         <ellipse cx="64" cy="80" rx="8" ry="5" fill={mouse.cheekColor} opacity="0.55" />
         <ellipse cx="118" cy="80" rx="8" ry="5" fill={mouse.cheekColor} opacity="0.55" />
 
-        {/* Big expressive glossy eyes */}
-        <circle cx="72" cy="67" r="10.5" fill="#2A1B12" />
-        <circle cx="72" cy="67" r="7.5" fill="#5A331C" />
-        <circle cx="72" cy="67" r="5" fill="#1C120C" />
-        <circle cx="75.5" cy="63" r="3" fill="#FFFFFF" />
-        <circle cx="69" cy="70.5" r="1.4" fill="#FFFFFF" opacity="0.8" />
+        {/* Big expressive glossy eyes with natural blink */}
+        <g className="mascot-eyes">
+          <circle cx="72" cy="67" r="10.5" fill="#2A1B12" />
+          <circle cx="72" cy="67" r="7.5" fill="#5A331C" />
+          <circle cx="72" cy="67" r="5" fill="#1C120C" />
+          <circle cx="75.5" cy="63" r="3" fill="#FFFFFF" />
+          <circle cx="69" cy="70.5" r="1.4" fill="#FFFFFF" opacity="0.8" />
 
-        <circle cx="110" cy="67" r="10.5" fill="#2A1B12" />
-        <circle cx="110" cy="67" r="7.5" fill="#5A331C" />
-        <circle cx="110" cy="67" r="5" fill="#1C120C" />
-        <circle cx="113.5" cy="63" r="3" fill="#FFFFFF" />
-        <circle cx="107" cy="70.5" r="1.4" fill="#FFFFFF" opacity="0.8" />
+          <circle cx="110" cy="67" r="10.5" fill="#2A1B12" />
+          <circle cx="110" cy="67" r="7.5" fill="#5A331C" />
+          <circle cx="110" cy="67" r="5" fill="#1C120C" />
+          <circle cx="113.5" cy="63" r="3" fill="#FFFFFF" />
+          <circle cx="107" cy="70.5" r="1.4" fill="#FFFFFF" opacity="0.8" />
+        </g>
 
         {/* Cute pink nose & gentle smile */}
         <ellipse cx="91" cy="77.5" rx="6" ry="4.3" fill={mouse.noseColor} />
@@ -238,15 +244,15 @@ export function StandingMouseMascot({
  */
 export function PeekingMouseMascot({
   mouse,
-  happy = false,
+  mood = 'idle',
 }: {
   mouse: MouseCompanion;
-  happy?: boolean;
+  mood?: 'idle' | 'happy' | 'oops';
 }) {
   return (
     <svg
       viewBox="0 0 76 54"
-      className={`peeking-mouse ${happy ? 'peeking-mouse--happy' : ''}`}
+      className={`peeking-mouse peeking-mouse--${mood}`}
       aria-hidden="true"
     >
       <circle cx="18" cy="18" r="13" fill={mouse.furColor} />

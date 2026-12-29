@@ -53,6 +53,7 @@ export function useGameStore() {
         soundEngine.playMarkX();
         break;
       case 'erase-x':
+      case 'undo':
         soundEngine.playEraseX();
         break;
       case 'place-mouse':

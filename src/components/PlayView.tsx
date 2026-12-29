@@ -1,3 +1,4 @@
+import { soundEngine } from '../audio/soundEngine';
 import type { MouseCompanion } from '../data/mice';
 import { DIFFICULTY_META } from '../engine/types';
 import type { GameAction, GameState } from '../state/gameReducer';
@@ -73,14 +74,26 @@ export function PlayView({
         ? game.puzzle.dailyDate.slice(5)
         : `${game.puzzle.size}×${game.puzzle.size}`;
 
+  const peekMood: 'idle' | 'happy' | 'oops' =
+    game.lastEvent === 'mistake' || game.lastEvent === 'lose'
+      ? 'oops'
+      : game.lastEvent === 'place-mouse' || game.status === 'won'
+        ? 'happy'
+        : 'idle';
+
+  const justLostLife = game.lastEvent === 'mistake' || game.lastEvent === 'lose';
+
   return (
-    <main className="play-screen" aria-label="Active puzzle">
+    <main className="play-screen screen-enter" aria-label="Active puzzle">
       <header className="play-topbar">
         <button
           id="btn-back-home"
           type="button"
           className="circle-nav-btn"
-          onClick={onBackHome}
+          onClick={() => {
+            soundEngine.playButtonTap();
+            onBackHome();
+          }}
           aria-label="Back to home"
           title="Back to Home"
         >
@@ -94,7 +107,12 @@ export function PlayView({
           </div>
           <div className="play-stat-col">
             <span className="play-stat-label">Score</span>
-            <span className={`play-stat-value ${game.score > 0 ? 'play-stat-value--gold' : ''}`}>
+            <span
+              key={game.score}
+              className={`play-stat-value ${
+                game.score > 0 ? 'play-stat-value--gold play-stat-value--pop' : ''
+              }`}
+            >
               {game.score.toLocaleString()}
             </span>
           </div>
@@ -112,7 +130,10 @@ export function PlayView({
           id="btn-settings"
           type="button"
           className="circle-nav-btn"
-          onClick={onOpenSettings}
+          onClick={() => {
+            soundEngine.playButtonTap();
+            onOpenSettings();
+          }}
           aria-label="Settings and themes"
           title="Settings"
         >
@@ -128,24 +149,33 @@ export function PlayView({
             </div>
           ) : (
             <div
-              className="lives-pill"
+              className={`lives-pill ${justLostLife ? 'lives-pill--shake' : ''}`}
               aria-label={`${game.lives} of ${game.maxLives} cheese wedges left`}
             >
               {[0, 1, 2].map((idx) => (
-                <CheeseWedgeIcon key={idx} filled={idx < game.lives} size={24} />
+                <CheeseWedgeIcon
+                  key={idx}
+                  filled={idx < game.lives}
+                  size={24}
+                  className={
+                    justLostLife && idx === game.lives ? 'cheese-wedge--just-lost' : 'cheese-wedge'
+                  }
+                />
               ))}
             </div>
           )}
-          <PeekingMouseMascot
-            mouse={equippedMouse}
-            happy={game.lastEvent === 'place-mouse' || game.status === 'won'}
-          />
+          <div key={`peek-${game.eventSeq}`} className="peeking-mouse-anchor">
+            <PeekingMouseMascot mouse={equippedMouse} mood={peekMood} />
+          </div>
         </div>
 
         <button
           type="button"
           className="rules-card"
-          onClick={onOpenHelp}
+          onClick={() => {
+            soundEngine.playButtonTap();
+            onOpenHelp();
+          }}
           aria-label="View full rules and controls"
         >
           <div className="rule-mini-card">

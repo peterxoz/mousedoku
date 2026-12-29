@@ -23,7 +23,7 @@
   --shadow-accent: 0 3px 0 #c97207;
   --draft-bg: rgba(250, 245, 240, 0.82);
   --font-display: 'Fredoka', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif;
-  --font-body: 'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-body: 'Fredoka', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif;
 }
 
 [data-theme='pantry'] {
@@ -244,7 +244,7 @@ button {
   background: #8a6cd6;
   color: #ffffff;
   font-size: 0.7rem;
-  font-weight: 800;
+  font-weight: 600;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -321,10 +321,71 @@ button {
   background: #615046;
   color: #ffffff;
   font-size: 0.72rem;
-  font-weight: 800;
+  font-weight: 600;
   padding: 2px 8px;
   border-radius: 999px;
   letter-spacing: 0.02em;
+}
+
+.home-mascot-btn {
+  position: relative;
+  border: none;
+  background: transparent;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.14s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+.home-mascot-btn:hover {
+  transform: scale(1.03);
+}
+
+.home-mascot-btn:active {
+  transform: scale(0.95);
+}
+
+.mascot-hop-wrap {
+  display: inline-flex;
+  animation: mascotGiggleHop 0.46s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+
+.mascot-sparkle-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mascot-sparkle {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #f9b533;
+  box-shadow: 0 0 8px rgba(249, 181, 51, 0.65);
+  animation: mascotSparkleOut 0.56s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.mascot-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mascotBlink 4.6s ease-in-out infinite;
+}
+
+.mascot-ear-left {
+  transform-box: fill-box;
+  transform-origin: 70% 80%;
+  animation: earTwitchLeft 5.4s ease-in-out infinite;
+}
+
+.mascot-ear-right {
+  transform-box: fill-box;
+  transform-origin: 30% 80%;
+  animation: earTwitchRight 6.2s ease-in-out infinite;
 }
 
 .home-mascot-svg {
@@ -343,27 +404,45 @@ button {
 }
 
 .hero-pill-btn {
+  position: relative;
+  overflow: hidden;
   width: 100%;
   height: 58px;
   border: none;
   border-radius: 999px;
   color: #ffffff;
   font-family: var(--font-display);
-  font-size: 1.4rem;
+  font-size: 1.42rem;
   font-weight: 600;
   letter-spacing: 0.01em;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: transform 0.12s ease, filter 0.12s ease;
+  transition: transform 0.14s cubic-bezier(0.22, 1.4, 0.36, 1), filter 0.14s ease,
+    box-shadow 0.14s ease;
 }
 
 .hero-pill-btn:hover {
+  transform: translateY(-2px);
   filter: brightness(1.03);
 }
 
 .hero-pill-btn:active {
-  transform: scale(0.97);
+  transform: scale(0.95) translateY(1px);
+}
+
+.hero-pill-sheen {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.34) 48%,
+    transparent 72%
+  );
+  transform: translateX(-120%);
+  animation: sheenSweep 4.2s ease-in-out infinite;
+  pointer-events: none;
 }
 
 .hero-pill-btn--orange {
@@ -390,9 +469,10 @@ button {
   background: #7c93e3;
   color: #ffffff;
   font-size: 0.78rem;
-  font-weight: 800;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   box-shadow: 0 3px 8px rgba(124, 147, 227, 0.35);
+  z-index: 1;
 }
 
 .home-secondary-row {
@@ -411,14 +491,19 @@ button {
   border: 1.5px solid var(--border);
   background: var(--surface);
   color: var(--ink);
-  font-size: 0.86rem;
-  font-weight: 800;
+  font-size: 0.88rem;
+  font-weight: 600;
   box-shadow: var(--shadow-card);
-  transition: transform 0.12s ease;
+  transition: transform 0.14s cubic-bezier(0.22, 1.4, 0.36, 1), background-color 0.14s ease;
+}
+
+.soft-pill-btn:hover {
+  transform: translateY(-1px);
+  background: var(--surface-raised);
 }
 
 .soft-pill-btn:active {
-  transform: scale(0.97);
+  transform: scale(0.95);
 }
 
 /* ==================== Play Screen (photo-2.png & photo-3.png 1:1) ==================== */
@@ -454,25 +539,30 @@ button {
 }
 
 .play-stat-label {
-  font-size: 0.88rem;
-  font-weight: 700;
+  font-size: 0.9rem;
+  font-weight: 500;
   color: var(--ink-muted);
 }
 
 .play-stat-value {
   font-family: var(--font-display);
-  font-size: 1.38rem;
+  font-size: 1.4rem;
   font-weight: 700;
   color: var(--ink-strong);
   font-variant-numeric: tabular-nums;
+  display: inline-block;
 }
 
 .play-stat-value--gold {
   color: #e3951d;
 }
 
+.play-stat-value--pop {
+  animation: scorePop 0.34s cubic-bezier(0.22, 1.45, 0.36, 1);
+}
+
 .play-stat-value--sm {
-  font-size: 1.15rem;
+  font-size: 1.18rem;
 }
 
 /* Cheese Lives Pill + Peeking Mouse + 3-Rule White Card */
@@ -506,24 +596,44 @@ button {
   margin-bottom: 10px;
 }
 
+.lives-pill--shake {
+  animation: cellShake 0.36s ease;
+}
+
+.cheese-wedge {
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.cheese-wedge--just-lost {
+  animation: cheeseLost 0.42s ease-out;
+}
+
 .zen-text {
-  font-size: 0.8rem;
-  font-weight: 800;
+  font-size: 0.82rem;
+  font-weight: 600;
   color: var(--success);
 }
 
-.peeking-mouse {
+.peeking-mouse-anchor {
   position: absolute;
   right: 16px;
   bottom: 0;
   width: 56px;
-  height: auto;
   pointer-events: none;
-  transition: transform 0.2s ease;
+}
+
+.peeking-mouse {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 
 .peeking-mouse--happy {
-  transform: translateY(-4px);
+  animation: peekingHop 0.44s cubic-bezier(0.22, 1.45, 0.36, 1);
+}
+
+.peeking-mouse--oops {
+  animation: peekingOops 0.38s ease;
 }
 
 .rules-card {
@@ -537,6 +647,11 @@ button {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
   text-align: left;
+  transition: transform 0.12s ease;
+}
+
+.rules-card:active {
+  transform: scale(0.985);
 }
 
 .rule-mini-card {
@@ -546,8 +661,8 @@ button {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-size: 0.7rem;
+  font-weight: 500;
   line-height: 1.15;
   color: var(--ink);
 }
@@ -564,14 +679,14 @@ button {
   width: 100%;
   padding: 9px 12px;
   border-radius: 13px;
-  font-size: 0.83rem;
-  font-weight: 700;
+  font-size: 0.84rem;
+  font-weight: 500;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
   line-height: 1.32;
-  animation: fadeSlideIn 0.16s ease-out;
+  animation: fadeSlideIn 0.22s cubic-bezier(0.22, 1.25, 0.36, 1);
 }
 
 .feedback-banner--error {
@@ -627,15 +742,26 @@ button {
   margin-bottom: -2px;
 }
 
+.region-tray-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.region-tray-slot--enter {
+  opacity: 0;
+  animation: traySlotEnter 0.3s cubic-bezier(0.22, 1.35, 0.36, 1) forwards;
+  animation-delay: var(--slot-delay, 0ms);
+}
+
 .region-dot-icon {
   width: clamp(19px, 5.4vw, 26px);
   height: auto;
   flex-shrink: 1;
-  transition: transform 0.2s cubic-bezier(0.22, 1.35, 0.36, 1);
 }
 
 .region-dot-icon--solved {
-  animation: mousePop 0.28s cubic-bezier(0.22, 1.35, 0.36, 1);
+  animation: regionFlip 0.42s cubic-bezier(0.22, 1.35, 0.36, 1);
 }
 
 .board-card {
@@ -662,17 +788,27 @@ button {
   padding: 0;
   border: 0;
   outline: none;
-  overflow: hidden;
-  transition: filter 0.1s ease, transform 0.08s ease;
+  overflow: visible;
+  transition: filter 0.12s ease, transform 0.12s cubic-bezier(0.22, 1.4, 0.36, 1);
 }
 
 .board-cell:focus-visible {
-  z-index: 3;
+  z-index: 4;
   box-shadow: inset 0 0 0 3px var(--ink-strong);
 }
 
 .board-cell:hover {
   filter: brightness(1.04);
+}
+
+.board-cell:active {
+  transform: scale(0.91);
+}
+
+.board-cell--entering {
+  opacity: 0;
+  animation: tileEnter 0.34s cubic-bezier(0.22, 1.28, 0.36, 1) forwards;
+  animation-delay: var(--enter-delay, 0ms);
 }
 
 .board-cell--hint-highlight::after {
@@ -692,14 +828,14 @@ button {
   inset: 0;
   border-radius: inherit;
   box-shadow: inset 0 0 0 3.5px #fff5cc;
-  animation: hintPulse 1s ease-in-out infinite;
+  animation: hintPulse 0.95s ease-in-out infinite;
   pointer-events: none;
   z-index: 3;
 }
 
 .board-cell--error {
   animation: cellShake 0.36s ease;
-  z-index: 4;
+  z-index: 5;
 }
 
 .board-cell--conflict::after {
@@ -727,8 +863,56 @@ button {
   inset: 0;
   width: 100%;
   height: 100%;
+  border-radius: inherit;
+  overflow: hidden;
   pointer-events: none;
   opacity: 0.45;
+}
+
+.tile-sweep-glow {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(circle, rgba(255, 245, 190, 0.85) 0%, rgba(255, 210, 90, 0) 72%);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 2;
+  animation: sweepFlash 0.44s ease-out forwards;
+}
+
+.tile-burst {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.tile-burst-dot {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #fff6cf;
+  box-shadow: 0 0 6px #f9b533;
+  animation: burstRay 0.44s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.tile-score-pop {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #ffffff;
+  text-shadow: 0 2px 5px rgba(90, 52, 16, 0.55), 0 0 2px #c97207;
+  pointer-events: none;
+  white-space: nowrap;
+  z-index: 8;
+  animation: scoreFloat 0.78s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .cell-x {
@@ -740,12 +924,16 @@ button {
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.14));
 }
 
-.cell-x--auto {
-  animation: autoXFade 0.2s ease-out;
+.cell-x--stamp {
+  animation: xStamp 0.24s cubic-bezier(0.22, 1.45, 0.36, 1) both;
+}
+
+.cell-x--ripple {
+  animation: xRipple 0.28s cubic-bezier(0.22, 1.4, 0.36, 1) both;
 }
 
 .cell-x--draft {
-  opacity: 0.6;
+  opacity: 0.62;
   stroke-dasharray: 4 3;
 }
 
@@ -764,11 +952,12 @@ button {
 }
 
 .mouse-svg--pop {
-  animation: mousePop 0.28s cubic-bezier(0.22, 1.35, 0.36, 1);
+  animation: mouseDropBounce 0.42s cubic-bezier(0.22, 1.4, 0.36, 1);
 }
 
 .mouse-svg--celebrate {
-  animation: winHop 0.7s ease-in-out infinite;
+  animation: winHop 0.68s ease-in-out infinite;
+  animation-delay: var(--win-delay, 0ms);
 }
 
 .board-loading-overlay {
@@ -783,7 +972,7 @@ button {
   justify-content: center;
   gap: 8px;
   z-index: 10;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 /* ==================== Bottom 4 Circular Helper Buttons (photo-2.png) ==================== */
@@ -848,7 +1037,7 @@ button {
   background: #ef443e;
   color: #ffffff;
   font-size: 0.72rem;
-  font-weight: 800;
+  font-weight: 600;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -872,7 +1061,7 @@ button {
   border: 1.5px solid var(--border);
   background: var(--surface);
   font-size: 0.75rem;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ink-muted);
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
@@ -899,7 +1088,7 @@ button {
   padding: 3px 10px;
   border-radius: 999px;
   font-size: 0.74rem;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ink-muted);
 }
 
@@ -981,7 +1170,7 @@ button {
   background: var(--surface);
   color: var(--ink-strong);
   font-size: 0.88rem;
-  font-weight: 800;
+  font-weight: 600;
   box-shadow: var(--shadow-btn);
   transition: transform 0.1s ease;
 }
@@ -1061,7 +1250,7 @@ button {
 
 .diff-tag {
   font-size: 0.68rem;
-  font-weight: 800;
+  font-weight: 600;
   padding: 2px 7px;
   border-radius: 999px;
   text-transform: uppercase;
@@ -1100,7 +1289,7 @@ button {
   border: 1.5px solid var(--border);
   background: var(--bg);
   font-size: 0.84rem;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .size-chip--active {
@@ -1123,7 +1312,7 @@ button {
   border: 1.5px solid var(--border);
   background: var(--bg);
   font-size: 0.76rem;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ink-muted);
 }
 
@@ -1148,7 +1337,7 @@ button {
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .level-tile--done {
@@ -1181,7 +1370,7 @@ button {
 .calendar-weekday {
   text-align: center;
   font-size: 0.72rem;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ink-muted);
 }
 
@@ -1195,7 +1384,7 @@ button {
   align-items: center;
   justify-content: center;
   font-size: 0.82rem;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .calendar-day:disabled {
@@ -1362,7 +1551,7 @@ button {
 }
 
 .setting-label {
-  font-weight: 800;
+  font-weight: 600;
   font-size: 0.9rem;
   color: var(--ink-strong);
 }
@@ -1470,7 +1659,74 @@ button {
   animation: confettiFall 1.8s ease-out forwards;
 }
 
+.screen-enter {
+  animation: screenEnter 0.26s cubic-bezier(0.22, 1.15, 0.36, 1);
+}
+
+.home-rise {
+  opacity: 0;
+  animation: homeRise 0.42s cubic-bezier(0.22, 1.2, 0.36, 1) forwards;
+  animation-delay: var(--rise-delay, 0ms);
+}
+
+.tool-anim-bounce,
+.tool-anim-glow,
+.tool-anim-swish,
+.tool-anim-spin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tool-anim-bounce {
+  animation: toolBounce 0.42s cubic-bezier(0.22, 1.45, 0.36, 1);
+}
+
+.tool-anim-glow {
+  animation: toolGlow 0.46s ease-out;
+}
+
+.tool-anim-swish {
+  animation: toolSwish 0.42s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+.tool-anim-spin {
+  animation: toolSpin 0.36s cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+
 /* ==================== Animations ==================== */
+
+@keyframes screenEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes homeRise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes sheenSweep {
+  0%,
+  72% {
+    transform: translateX(-130%);
+  }
+  100% {
+    transform: translateX(130%);
+  }
+}
 
 @keyframes mascotFloat {
   0%,
@@ -1478,22 +1734,317 @@ button {
     transform: translateY(0);
   }
   50% {
-    transform: translateY(-6px);
+    transform: translateY(-7px);
   }
 }
 
-@keyframes mousePop {
-  0% {
-    transform: scale(0.35);
-    opacity: 0.3;
+@keyframes mascotBlink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
   }
-  70% {
-    transform: scale(1.12);
+  96% {
+    transform: scaleY(0.12);
+  }
+}
+
+@keyframes earTwitchLeft {
+  0%,
+  86%,
+  100% {
+    transform: rotate(0deg);
+  }
+  91% {
+    transform: rotate(-8deg);
+  }
+  95% {
+    transform: rotate(3deg);
+  }
+}
+
+@keyframes earTwitchRight {
+  0%,
+  88%,
+  100% {
+    transform: rotate(0deg);
+  }
+  93% {
+    transform: rotate(8deg);
+  }
+  97% {
+    transform: rotate(-3deg);
+  }
+}
+
+@keyframes mascotGiggleHop {
+  0% {
+    transform: scale(1, 1) translateY(0);
+  }
+  25% {
+    transform: scale(1.1, 0.88) translateY(4px);
+  }
+  55% {
+    transform: scale(0.94, 1.08) translateY(-16px) rotate(-4deg);
+  }
+  80% {
+    transform: scale(1.04, 0.96) translateY(0) rotate(2deg);
+  }
+  100% {
+    transform: scale(1, 1) translateY(0) rotate(0deg);
+  }
+}
+
+@keyframes mascotSparkleOut {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.3);
+  }
+  25% {
     opacity: 1;
   }
   100% {
-    transform: scale(1);
+    opacity: 0;
+    transform: translate(var(--sx, 32px), var(--sy, -32px)) scale(1.15);
+  }
+}
+
+@keyframes tileEnter {
+  0% {
+    opacity: 0;
+    transform: scale(0.76) translateY(5px);
+  }
+  70% {
     opacity: 1;
+    transform: scale(1.04) translateY(0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes traySlotEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.65);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes regionFlip {
+  0% {
+    transform: scale(0.6) rotateY(90deg);
+  }
+  65% {
+    transform: scale(1.18) rotateY(-10deg);
+  }
+  100% {
+    transform: scale(1) rotateY(0deg);
+  }
+}
+
+@keyframes mouseDropBounce {
+  0% {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.45, 0.65);
+  }
+  48% {
+    opacity: 1;
+    transform: translateY(2px) scale(1.16, 0.86);
+  }
+  74% {
+    transform: translateY(-3px) scale(0.94, 1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1, 1);
+  }
+}
+
+@keyframes xStamp {
+  0% {
+    opacity: 0;
+    transform: scale(0.25) rotate(-18deg);
+  }
+  68% {
+    opacity: 1;
+    transform: scale(1.16) rotate(4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes xRipple {
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.14);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes burstRay {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--deg, 0deg)) translateY(0) scale(0.9);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--deg, 0deg)) translateY(-22px) scale(0.25);
+  }
+}
+
+@keyframes scoreFloat {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.75);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -6px) scale(1.08);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -30px) scale(0.95);
+  }
+}
+
+@keyframes sweepFlash {
+  0% {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+@keyframes scorePop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.24);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes cheeseLost {
+  0% {
+    transform: scale(1.15) rotate(0deg);
+    opacity: 1;
+  }
+  40% {
+    transform: scale(0.85) rotate(-14deg);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+@keyframes peekingHop {
+  0% {
+    transform: translateY(0) scale(1);
+  }
+  40% {
+    transform: translateY(-9px) scale(1.06, 0.96);
+  }
+  75% {
+    transform: translateY(1px) scale(0.98, 1.02);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes peekingOops {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  25% {
+    transform: translateY(4px) rotate(-7deg);
+  }
+  65% {
+    transform: translateY(4px) rotate(6deg);
+  }
+}
+
+@keyframes toolBounce {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(0.82);
+  }
+  70% {
+    transform: scale(1.18);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes toolGlow {
+  0% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+  45% {
+    transform: scale(1.2);
+    filter: brightness(1.35) drop-shadow(0 0 8px rgba(245, 166, 35, 0.8));
+  }
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+}
+
+@keyframes toolSwish {
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+  35% {
+    transform: rotate(-18deg) scale(1.14);
+  }
+  70% {
+    transform: rotate(14deg) scale(1.08);
+  }
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+}
+
+@keyframes toolSpin {
+  0% {
+    transform: rotate(0deg);
+  }
+  70% {
+    transform: rotate(-380deg);
+  }
+  100% {
+    transform: rotate(-360deg);
   }
 }
 
@@ -1513,17 +2064,6 @@ button {
   }
 }
 
-@keyframes autoXFade {
-  0% {
-    transform: scale(0.4);
-    opacity: 0;
-  }
-  100% {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
-
 @keyframes hintPulse {
   0%,
   100% {
@@ -1537,10 +2077,10 @@ button {
 @keyframes winHop {
   0%,
   100% {
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
-  50% {
-    transform: translateY(-4px);
+  45% {
+    transform: translateY(-6px) scale(1.06, 0.96);
   }
 }
 
@@ -1556,22 +2096,22 @@ button {
 @keyframes fadeSlideIn {
   from {
     opacity: 0;
-    transform: translateY(-4px);
+    transform: translateY(-6px) scale(0.98);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 
 @keyframes modalPop {
   from {
     opacity: 0;
-    transform: scale(0.94);
+    transform: translateY(10px) scale(0.92);
   }
   to {
     opacity: 1;
-    transform: scale(1);
+    transform: translateY(0) scale(1);
   }
 }
 

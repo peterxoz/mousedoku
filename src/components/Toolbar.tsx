@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { soundEngine } from '../audio/soundEngine';
 import { getMouseById } from '../data/mice';
 import type { GameAction, GameState } from '../state/gameReducer';
 import type { UserSettings } from '../state/storage';
@@ -20,21 +22,32 @@ export function Toolbar({ game, settings, dispatch, updateSettings }: ToolbarPro
   const disabled = game.status !== 'playing';
   const equippedMouse = getMouseById(settings.equippedMouseId);
 
+  // Per-button pulse counters so every tap replays a crisp power-up animation
+  const [pulseSeq, setPulseSeq] = useState({ reveal: 0, hint: 0, sweep: 0, undo: 0 });
+
+  const triggerPulse = (key: keyof typeof pulseSeq) => {
+    setPulseSeq((prev) => ({ ...prev, [key]: prev[key] + 1 }));
+  };
+
   return (
     <div className="toolbar-wrap">
-      {/* 4 iconic floating white circular helper buttons (exact Meowdoku layout, zero ads!) */}
       <div className="circle-tools-row">
         <button
           id="btn-reveal"
           type="button"
           className="circle-tool"
           disabled={disabled}
-          onClick={() => dispatch({ type: 'USE_CHEESE_REVEAL', autoX: settings.autoX })}
+          onClick={() => {
+            triggerPulse('reveal');
+            dispatch({ type: 'USE_CHEESE_REVEAL', autoX: settings.autoX });
+          }}
           title="Place one guaranteed correct mouse"
           aria-label="Reveal one mouse"
         >
           <span className="circle-tool-badge">∞</span>
-          <HelperRevealIcon mouse={equippedMouse} />
+          <span key={pulseSeq.reveal} className={pulseSeq.reveal > 0 ? 'tool-anim-bounce' : ''}>
+            <HelperRevealIcon mouse={equippedMouse} />
+          </span>
         </button>
 
         <button
@@ -42,12 +55,17 @@ export function Toolbar({ game, settings, dispatch, updateSettings }: ToolbarPro
           type="button"
           className={`circle-tool ${game.activeHint ? 'circle-tool--active' : ''}`}
           disabled={disabled}
-          onClick={() => dispatch({ type: 'SHOW_SMART_HINT' })}
+          onClick={() => {
+            triggerPulse('hint');
+            dispatch({ type: 'SHOW_SMART_HINT' });
+          }}
           title="Show the next logical deduction"
           aria-label="Smart hint"
         >
           <span className="circle-tool-badge">∞</span>
-          <HelperBulbIcon />
+          <span key={pulseSeq.hint} className={pulseSeq.hint > 0 ? 'tool-anim-glow' : ''}>
+            <HelperBulbIcon />
+          </span>
         </button>
 
         <button
@@ -55,12 +73,17 @@ export function Toolbar({ game, settings, dispatch, updateSettings }: ToolbarPro
           type="button"
           className="circle-tool"
           disabled={disabled}
-          onClick={() => dispatch({ type: 'USE_WHISKER_SWEEP' })}
+          onClick={() => {
+            triggerPulse('sweep');
+            dispatch({ type: 'USE_WHISKER_SWEEP' });
+          }}
           title="Cross out 3 impossible spots"
           aria-label="Whisker sweep"
         >
           <span className="circle-tool-badge">×3</span>
-          <HelperSweepIcon />
+          <span key={pulseSeq.sweep} className={pulseSeq.sweep > 0 ? 'tool-anim-swish' : ''}>
+            <HelperSweepIcon />
+          </span>
         </button>
 
         <button
@@ -68,25 +91,32 @@ export function Toolbar({ game, settings, dispatch, updateSettings }: ToolbarPro
           type="button"
           className="circle-tool"
           disabled={disabled || game.history.length === 0}
-          onClick={() => dispatch({ type: 'UNDO' })}
+          onClick={() => {
+            triggerPulse('undo');
+            dispatch({ type: 'UNDO' });
+          }}
           title="Undo last X mark or sketch step"
           aria-label="Undo"
         >
           {game.history.length > 0 && (
             <span className="circle-tool-badge">{game.history.length}</span>
           )}
-          <HelperUndoIcon />
+          <span key={pulseSeq.undo} className={pulseSeq.undo > 0 ? 'tool-anim-spin' : ''}>
+            <HelperUndoIcon />
+          </span>
         </button>
       </div>
 
-      {/* Subtle utility strip replacing the original app's ad banner */}
       <div className="toolbar-subrow">
         <button
           id="btn-draft"
           type="button"
           className={`pill-toggle ${game.isDraftMode ? 'pill-toggle--on' : ''}`}
           disabled={disabled}
-          onClick={() => dispatch({ type: 'TOGGLE_DRAFT_MODE' })}
+          onClick={() => {
+            soundEngine.playButtonTap();
+            dispatch({ type: 'TOGGLE_DRAFT_MODE' });
+          }}
           title="Test moves safely without risking cheese"
         >
           <DraftPencilIcon size={14} />
@@ -97,7 +127,10 @@ export function Toolbar({ game, settings, dispatch, updateSettings }: ToolbarPro
           id="btn-auto-x"
           type="button"
           className={`pill-toggle ${settings.autoX ? 'pill-toggle--on' : ''}`}
-          onClick={() => updateSettings({ autoX: !settings.autoX })}
+          onClick={() => {
+            soundEngine.playButtonTap();
+            updateSettings({ autoX: !settings.autoX });
+          }}
           aria-pressed={settings.autoX}
         >
           <span>Auto-X</span>
@@ -110,7 +143,10 @@ export function Toolbar({ game, settings, dispatch, updateSettings }: ToolbarPro
               id="btn-tool-x"
               type="button"
               className={`input-mode-btn ${settings.activeTool === 'x' ? 'input-mode-btn--active' : ''}`}
-              onClick={() => updateSettings({ activeTool: 'x' })}
+              onClick={() => {
+                soundEngine.playButtonTap();
+                updateSettings({ activeTool: 'x' });
+              }}
             >
               X
             </button>
@@ -118,7 +154,10 @@ export function Toolbar({ game, settings, dispatch, updateSettings }: ToolbarPro
               id="btn-tool-mouse"
               type="button"
               className={`input-mode-btn ${settings.activeTool === 'mouse' ? 'input-mode-btn--active' : ''}`}
-              onClick={() => updateSettings({ activeTool: 'mouse' })}
+              onClick={() => {
+                soundEngine.playButtonTap();
+                updateSettings({ activeTool: 'mouse' });
+              }}
             >
               Mouse
             </button>
@@ -129,7 +168,10 @@ export function Toolbar({ game, settings, dispatch, updateSettings }: ToolbarPro
           id="btn-reset"
           type="button"
           className="pill-toggle"
-          onClick={() => dispatch({ type: 'RESET_BOARD', autoX: settings.autoX })}
+          onClick={() => {
+            soundEngine.playButtonTap();
+            dispatch({ type: 'RESET_BOARD', autoX: settings.autoX });
+          }}
           title="Restart this board"
         >
           <ResetIcon size={14} />

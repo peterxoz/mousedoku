@@ -150,7 +150,16 @@ export function loadPersistedData(storage: Pick<Storage, 'getItem'> | null = get
       seenFingerprints: Array.isArray(parsed.seenFingerprints)
         ? parsed.seenFingerprints.slice(-MAX_STORED_FINGERPRINTS)
         : [],
-      activeGame: parsed.activeGame ?? null,
+      activeGame: parsed.activeGame
+        ? {
+            ...parsed.activeGame,
+            lastEarnedPoints: parsed.activeGame.lastEarnedPoints ?? 0,
+            lastMarkedXCells: parsed.activeGame.lastMarkedXCells ?? [],
+            lastAutoXCells: parsed.activeGame.lastAutoXCells ?? [],
+            lastSweepCells: parsed.activeGame.lastSweepCells ?? [],
+            boardAnimSeq: parsed.activeGame.boardAnimSeq ?? 1,
+          }
+        : null,
       activeMode: parsed.activeMode ?? 'campaign',
       tutorialSeen: Boolean(parsed.tutorialSeen),
     };

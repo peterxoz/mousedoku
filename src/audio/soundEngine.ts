@@ -91,6 +91,15 @@ class SoundEngine {
     this.playTone(620, 0.08, 'triangle', 0.05, 0.1);
   }
 
+  public playButtonTap(): void {
+    this.playTone(540, 0.045, 'sine', 0.05, 0, 620);
+  }
+
+  public playMascotGiggle(): void {
+    this.playTone(680, 0.08, 'sine', 0.075, 0, 860);
+    this.playTone(880, 0.1, 'triangle', 0.07, 0.07, 1080);
+  }
+
   public playWin(): void {
     const notes = [523.25, 659.25, 783.99, 1046.5];
     notes.forEach((freq, i) => {

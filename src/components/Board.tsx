@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { getMouseById, type MouseCompanion } from '../data/mice';
 import { THEME_PALETTES } from '../data/palettes';
 import type { Coord } from '../engine/types';
@@ -16,12 +16,36 @@ interface BoardProps {
   dispatch: (action: GameAction) => void;
 }
 
+const SPARKLE_ANGLES = [0, 60, 120, 180, 240, 300];
+
 export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: BoardProps) {
-  const { puzzle, cells, draft, isDraftMode, activeHint, lastError, lastPlacedCell, lastAutoXCells } =
-    game;
+  const {
+    puzzle,
+    cells,
+    draft,
+    isDraftMode,
+    activeHint,
+    lastError,
+    lastPlacedCell,
+    lastEarnedPoints,
+    lastMarkedXCells,
+    lastAutoXCells,
+    lastSweepCells,
+    boardAnimSeq,
+    eventSeq,
+  } = game;
   const n = puzzle.size;
   const palette = THEME_PALETTES[settings.theme] ?? THEME_PALETTES.classic;
   const equippedMouse = getMouseById(settings.equippedMouseId);
+
+  // Brief diagonal entrance wave when a new board loads or resets (clears cleanly so zero CSS conflicts)
+  const enterKey = `${puzzle.id}-${boardAnimSeq ?? 1}`;
+  const [settledEnterKey, setSettledEnterKey] = useState<string | null>(null);
+  useEffect(() => {
+    const id = window.setTimeout(() => setSettledEnterKey(enterKey), 520);
+    return () => window.clearTimeout(id);
+  }, [enterKey]);
+  const isEntering = settledEnterKey !== enterKey;
 
   const dragRef = useRef<{
     active: boolean;
@@ -47,7 +71,7 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
     [equippedMouse, settings.varietyMix, unlockedMice],
   );
 
-  // Track which colored regions have their mouse placed (solved regions move to front, matching Meowdoku)
+  // Solved regions flip to mouse faces and sort to the front of the docked tray
   const regionProgress = useMemo(() => {
     const solvedRegs = new Set<number>();
     for (let r = 0; r < n; r++) {
@@ -295,7 +319,10 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
   const conflictSet = new Set(
     (lastError?.conflictCells ?? []).map((c) => `${c.row},${c.col}`),
   );
-  const autoXSet = new Set(lastAutoXCells.map((c) => `${c.row},${c.col}`));
+  const markedXSet = new Set((lastMarkedXCells ?? []).map((c) => `${c.row},${c.col}`));
+  const autoXSet = new Set((lastAutoXCells ?? []).map((c) => `${c.row},${c.col}`));
+  const sweepIndexMap = new Map<string, number>();
+  (lastSweepCells ?? []).forEach((c, idx) => sweepIndexMap.set(`${c.row},${c.col}`, idx));
   const starterSet = new Set(puzzle.starterCells.map((c) => `${c.row},${c.col}`));
 
   const tileGap = n >= 9 ? 2.5 : n >= 7 ? 3 : 4;
@@ -311,13 +338,18 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
     >
       {/* Docked top white tab showing one colored mouse head per region */}
       <div className="region-tray" aria-label="Color regions progress">
-        {regionProgress.map((item) => (
-          <RegionProgressMouse
+        {regionProgress.map((item, idx) => (
+          <div
             key={item.reg}
-            color={item.color}
-            solved={item.solved}
-            mouse={getMouseForRegion(item.reg)}
-          />
+            className={`region-tray-slot ${isEntering ? 'region-tray-slot--enter' : ''}`}
+            style={{ '--slot-delay': `${idx * 28}ms` } as CSSProperties}
+          >
+            <RegionProgressMouse
+              color={item.color}
+              solved={item.solved}
+              mouse={getMouseForRegion(item.reg)}
+            />
+          </div>
         ))}
       </div>
 
@@ -349,11 +381,29 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
               const isHintHighlight = hintHighlightSet.has(key) && !isHintTarget;
               const isJustPlaced =
                 lastPlacedCell?.row === r && lastPlacedCell?.col === c && displayCell === 'mouse';
+              const isFreshManualX = markedXSet.has(key) && displayCell === 'x';
               const isAutoX = autoXSet.has(key) && displayCell === 'x';
+              const sweepIdx = sweepIndexMap.get(key);
+              const isSweptX = sweepIdx !== undefined && displayCell === 'x';
               const isStarter = starterSet.has(key);
+
+              // Radial distance delay for cascading Auto-X ripple
+              const autoXDelayMs =
+                isAutoX && lastPlacedCell
+                  ? Math.min(
+                      (Math.abs(r - lastPlacedCell.row) + Math.abs(c - lastPlacedCell.col)) * 24,
+                      220,
+                    )
+                  : isSweptX
+                    ? sweepIdx * 80
+                    : 0;
+
+              const enterDelayMs = Math.min((r + c) * 16, 260);
+              const winDelayMs = r * 70;
 
               const classNames = [
                 'board-cell',
+                isEntering ? 'board-cell--entering' : '',
                 isErrorCell ? 'board-cell--error' : '',
                 isConflictCell ? 'board-cell--conflict' : '',
                 isHintTarget ? 'board-cell--hint-target' : '',
@@ -362,6 +412,13 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
               ]
                 .filter(Boolean)
                 .join(' ');
+
+              const cellStyle = {
+                backgroundColor: palette.regionColors[reg % palette.regionColors.length],
+                borderRadius: `${tileRadius}px`,
+                '--enter-delay': `${enterDelayMs}ms`,
+                '--win-delay': `${winDelayMs}ms`,
+              } as CSSProperties;
 
               return (
                 <button
@@ -379,16 +436,40 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
                         ? 'marked X'
                         : 'empty'
                   }`}
-                  style={{
-                    backgroundColor: palette.regionColors[reg % palette.regionColors.length],
-                    borderRadius: `${tileRadius}px`,
-                  }}
+                  style={cellStyle}
                   onPointerDown={(e) => handlePointerDown(r, c, e)}
                   onContextMenu={(e) => handleContextMenu(r, c, e)}
                   onKeyDown={(e) => handleKeyDown(r, c, e)}
                 >
                   {settings.showPatterns && (
                     <RegionPattern regionIdx={reg % 10} color={palette.patternColor} />
+                  )}
+
+                  {isSweptX && (
+                    <span
+                      key={`sweep-glow-${eventSeq}`}
+                      className="tile-sweep-glow"
+                      style={{ animationDelay: `${autoXDelayMs}ms` }}
+                      aria-hidden="true"
+                    />
+                  )}
+
+                  {isJustPlaced && (
+                    <span key={`burst-${eventSeq}`} className="tile-burst" aria-hidden="true">
+                      {SPARKLE_ANGLES.map((deg) => (
+                        <span
+                          key={deg}
+                          className="tile-burst-dot"
+                          style={{ '--deg': `${deg}deg` } as CSSProperties}
+                        />
+                      ))}
+                    </span>
+                  )}
+
+                  {isJustPlaced && lastEarnedPoints > 0 && (
+                    <span key={`pts-${eventSeq}`} className="tile-score-pop" aria-hidden="true">
+                      +{lastEarnedPoints}
+                    </span>
                   )}
 
                   {displayCell === 'mouse' && (
@@ -401,8 +482,20 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
 
                   {displayCell === 'x' && (
                     <svg
+                      key={isFreshManualX || isAutoX || isSweptX ? `x-${eventSeq}` : 'x-static'}
                       viewBox="0 0 24 24"
-                      className={`cell-x ${isAutoX ? 'cell-x--auto' : ''}`}
+                      className={`cell-x ${
+                        isAutoX || isSweptX
+                          ? 'cell-x--ripple'
+                          : isFreshManualX
+                            ? 'cell-x--stamp'
+                            : ''
+                      }`}
+                      style={
+                        autoXDelayMs > 0
+                          ? ({ animationDelay: `${autoXDelayMs}ms` } as CSSProperties)
+                          : undefined
+                      }
                       aria-hidden="true"
                     >
                       <line
@@ -427,7 +520,7 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
                   )}
 
                   {displayCell === 'empty' && draftVal === 'x' && (
-                    <svg viewBox="0 0 24 24" className="cell-x cell-x--draft" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" className="cell-x cell-x--draft cell-x--stamp" aria-hidden="true">
                       <line
                         x1="6"
                         y1="6"
@@ -450,7 +543,7 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
                   )}
 
                   {displayCell === 'empty' && draftVal === 'mouse' && (
-                    <MouseSvg mouse={getMouseForRegion(reg)} draft />
+                    <MouseSvg mouse={getMouseForRegion(reg)} draft justPlaced />
                   )}
                 </button>
               );
@@ -460,7 +553,7 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
 
         {isGenerating && (
           <div className="board-loading-overlay" role="status" aria-live="polite">
-            <div style={{ width: 52, height: 52 }}>
+            <div style={{ width: 54, height: 54 }}>
               <MouseSvg mouse={equippedMouse} celebrate />
             </div>
             <span>Setting up your board…</span>
