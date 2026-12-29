@@ -44,10 +44,7 @@ export function App() {
     restoreFromSaveCode,
   } = useGameStore();
 
-  const [screen, setScreen] = useState<Screen>(() => {
-    const active = persisted.activeGame;
-    return active && active.status === 'playing' && active.elapsedSec > 0 ? 'play' : 'home';
-  });
+  const [screen, setScreen] = useState<Screen>('home');
   const [openModal, setOpenModal] = useState<'settings' | 'stats' | 'help' | null>(null);
   const [winModalDismissedForId, setWinModalDismissedForId] = useState<string | null>(null);
   const [winReadyForId, setWinReadyForId] = useState<string | null>(null);
