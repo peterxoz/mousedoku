@@ -85,7 +85,7 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
       soundEngine.playBoardDrop(n);
       haptics.boardCascade();
     }
-    const enterDurationMs = Math.min(820, Math.max(720, 560 + n * 26));
+    const enterDurationMs = 800;
     const id = window.setTimeout(() => setSettledEnterKey(enterKey), enterDurationMs);
     return () => window.clearTimeout(id);
   }, [enterKey, n]);
@@ -707,7 +707,7 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
 
   const tileGap = n >= 9 ? 2.5 : n >= 7 ? 3 : 4;
   const tileRadius = n >= 9 ? 5 : n >= 7 ? 6 : 8;
-  const rowDropStep = n >= 9 ? 32 : n >= 7 ? 38 : 44;
+  const rowDropStep = n >= 9 ? 22 : n >= 7 ? 26 : 32;
 
   return (
     <div
@@ -726,7 +726,7 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
             className={`region-tray-slot region-tray-slot-btn ${
               isEntering ? 'region-tray-slot--enter' : ''
             } ${activeRegionPing === item.reg ? 'region-tray-slot--active' : ''}`}
-            style={{ '--slot-delay': `${idx * 26}ms` } as CSSProperties}
+            style={{ '--slot-delay': `${idx * 24}ms` } as CSSProperties}
             aria-label={`Region ${item.reg + 1}, ${item.solved ? 'solved' : 'unsolved'}. Tap to highlight region tiles`}
             title={`Highlight color region ${item.reg + 1}`}
             onClick={(e) => handleRegionTrayPing(item.reg, item.color, e.currentTarget)}
@@ -736,7 +736,7 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
             onPointerLeave={() => setHoveredRegion(null)}
           >
             <RegionProgressMouse
-              color={isEntering && !item.solved ? '#EFE6DD' : item.color}
+              color={item.color}
               solved={item.solved}
               mouse={getMouseForRegion(item.reg)}
             />
@@ -816,10 +816,10 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
                     ? sweepIdx * 80
                     : 0;
 
-              // Bottom rows drop in first with lively column stagger (matching photo-1.png raindrop gravity!)
+              // Bottom rows drop in first with lively column stagger (<= 240ms + 500ms anim = 740ms < 800ms settle)
               const dropDelayMs = Math.min(
-                (n - 1 - r) * rowDropStep + ((c * 3 + r) % 4) * 24,
-                380,
+                (n - 1 - r) * rowDropStep + ((c * 3 + r) % 4) * 16,
+                240,
               );
               const winDelayMs = r * 70;
 
@@ -950,7 +950,6 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
 
                   {displayCell === 'x' && (
                     <svg
-                      key={isFreshManualX || isAutoX || isSweptX ? `x-${eventSeq}` : 'x-static'}
                       viewBox="0 0 24 24"
                       className={`cell-x ${
                         isAutoX || isSweptX

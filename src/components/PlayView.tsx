@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { soundEngine } from '../audio/soundEngine';
 import type { MouseCompanion } from '../data/mice';
 import { DIFFICULTY_META } from '../engine/types';
@@ -80,13 +80,74 @@ export function PlayView({
   const introKey = `${game.puzzle.id}-${game.boardAnimSeq ?? 1}`;
   const hasIntroBanner = isDaily || isGoldenChallenge || isMilestone;
   const [dismissedIntroKey, setDismissedIntroKey] = useState<string | null>(null);
-  const [petCount, setPetCount] = useState(0);
+  const scoreValueRef = useRef<HTMLSpanElement | null>(null);
+  const peekWrapRef = useRef<HTMLDivElement | null>(null);
+  const prevScoreRef = useRef(game.score);
+  const prevEventSeqRef = useRef(game.eventSeq);
 
   useEffect(() => {
     if (!hasIntroBanner) return;
     const id = window.setTimeout(() => setDismissedIntroKey(introKey), 1850);
     return () => window.clearTimeout(id);
   }, [hasIntroBanner, introKey]);
+
+  // Animate score pop via WAAPI without unmounting/flickering the score node
+  useEffect(() => {
+    if (game.score === prevScoreRef.current) return;
+    const increased = game.score > prevScoreRef.current;
+    prevScoreRef.current = game.score;
+    const el = scoreValueRef.current;
+    if (
+      increased &&
+      el &&
+      typeof el.animate === 'function' &&
+      !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ) {
+      el.animate(
+        [
+          { transform: 'scale(1)' },
+          { transform: 'scale(1.24)', offset: 0.45 },
+          { transform: 'scale(1)' },
+        ],
+        { duration: 320, easing: 'cubic-bezier(0.22, 1.45, 0.36, 1)' },
+      );
+    }
+  }, [game.score]);
+
+  // Animate peeking mouse mood reactions via WAAPI without unmounting/flickering the 3D sprite
+  useEffect(() => {
+    if (game.eventSeq === prevEventSeqRef.current) return;
+    prevEventSeqRef.current = game.eventSeq;
+    const el = peekWrapRef.current;
+    if (
+      !el ||
+      typeof el.animate !== 'function' ||
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+    if (game.lastEvent === 'place-mouse' || game.lastEvent === 'win') {
+      el.animate(
+        [
+          { transform: 'translateY(0) scale(1)' },
+          { transform: 'translateY(-9px) scale(1.06, 0.96)', offset: 0.4 },
+          { transform: 'translateY(1px) scale(0.98, 1.02)', offset: 0.75 },
+          { transform: 'translateY(0) scale(1)' },
+        ],
+        { duration: 420, easing: 'cubic-bezier(0.22, 1.45, 0.36, 1)' },
+      );
+    } else if (game.lastEvent === 'mistake' || game.lastEvent === 'lose') {
+      el.animate(
+        [
+          { transform: 'translateY(0) rotate(0deg)' },
+          { transform: 'translateY(4px) rotate(-7deg)', offset: 0.25 },
+          { transform: 'translateY(4px) rotate(6deg)', offset: 0.65 },
+          { transform: 'translateY(0) rotate(0deg)' },
+        ],
+        { duration: 380, easing: 'ease' },
+      );
+    }
+  }, [game.eventSeq, game.lastEvent]);
 
   const showIntroBanner =
     hasIntroBanner && dismissedIntroKey !== introKey && game.status === 'playing';
@@ -160,13 +221,29 @@ export function PlayView({
             ? 'Sweet ×2!'
             : null;
 
+  const handlePetPeekingMouse = (e: React.MouseEvent<HTMLButtonElement>) => {
+    soundEngine.playMascotGiggle();
+    emitFxFromElement(e.currentTarget, 'pet');
+    const el = peekWrapRef.current;
+    if (
+      el &&
+      typeof el.animate === 'function' &&
+      !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ) {
+      el.animate(
+        [
+          { transform: 'translateY(0) scale(1)' },
+          { transform: 'translateY(-12px) scale(1.12, 0.94)', offset: 0.38 },
+          { transform: 'translateY(2px) scale(0.96, 1.04)', offset: 0.72 },
+          { transform: 'translateY(0) scale(1)' },
+        ],
+        { duration: 480, easing: 'cubic-bezier(0.22, 1.5, 0.36, 1)' },
+      );
+    }
+  };
+
   return (
     <main className="play-screen screen-enter" aria-label="Active puzzle">
-      {/* Brief crimson edge vignette pulse on mistake */}
-      {game.lastError && (
-        <div key={`err-flash-${game.lastError.id}`} className="play-mistake-flash" aria-hidden="true" />
-      )}
-
       <header className="play-topbar">
         <button
           id="btn-back-home"
@@ -192,10 +269,8 @@ export function PlayView({
           <div className="play-stat-col">
             <span className="play-stat-label">Score</span>
             <span
-              key={game.score}
-              className={`play-stat-value ${
-                game.score > 0 ? 'play-stat-value--gold play-stat-value--pop' : ''
-              }`}
+              ref={scoreValueRef}
+              className={`play-stat-value ${game.score > 0 ? 'play-stat-value--gold' : ''}`}
             >
               {game.score.toLocaleString()}
             </span>
@@ -261,15 +336,11 @@ export function PlayView({
           )}
 
           {!isDaily && (
-            <div key={`peek-${game.eventSeq}`} className="peeking-mouse-anchor">
+            <div ref={peekWrapRef} className="peeking-mouse-anchor">
               <button
                 type="button"
-                className={`peeking-mouse-btn ${petCount > 0 ? 'peeking-mouse-btn--pet' : ''}`}
-                onClick={(e) => {
-                  soundEngine.playMascotGiggle();
-                  emitFxFromElement(e.currentTarget, 'pet');
-                  setPetCount((c) => c + 1);
-                }}
+                className="peeking-mouse-btn"
+                onClick={handlePetPeekingMouse}
                 aria-label={`Pet ${equippedMouse.name}`}
               >
                 <PeekingMouseMascot mouse={equippedMouse} mood={peekMood} />
@@ -302,66 +373,6 @@ export function PlayView({
         </button>
       </div>
 
-      {liveComboLabel && game.lastEvent === 'place-mouse' && (
-        <div
-          key={`combo-${game.eventSeq}`}
-          className={`combo-pill combo-pill--tier-${comboTier}`}
-          role="status"
-        >
-          <span className="combo-pill-icon" aria-hidden="true">
-            {comboTier >= 3 ? <FlameIcon size={15} /> : <SparkleIcon size={15} />}
-          </span>
-          <span>{liveComboLabel}</span>
-        </div>
-      )}
-
-      {game.lastError && (
-        <div className="feedback-banner feedback-banner--error" role="alert">
-          <span>{game.lastError.message}</span>
-          <button
-            type="button"
-            className="btn btn--ghost btn--sm"
-            onClick={() => dispatchGame({ type: 'CLEAR_ERROR' })}
-            aria-label="Dismiss error"
-          >
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
-              <path d="M4 4l8 8M12 4l-8 8" />
-            </svg>
-          </button>
-        </div>
-      )}
-
-      {game.activeHint && (
-        <div className="feedback-banner feedback-banner--hint" role="status">
-          <div>
-            <strong>{game.activeHint.technique}:</strong> {game.activeHint.explanation}
-          </div>
-          <div className="feedback-actions">
-            <button
-              id="btn-apply-hint"
-              type="button"
-              className="btn btn--primary btn--sm"
-              onClick={() => {
-                haptics.tap();
-                dispatchGame({ type: 'APPLY_SMART_HINT', autoX: settings.autoX });
-              }}
-            >
-              Apply
-            </button>
-            <button
-              type="button"
-              className="btn btn--sm"
-              onClick={() => {
-                haptics.tap();
-                dispatchGame({ type: 'DISMISS_HINT' });
-              }}
-            >
-              OK
-            </button>
-          </div>
-        </div>
-      )}
-
       <div className="board-stage-wrap">
         <Board
           game={game}
@@ -370,6 +381,84 @@ export function PlayView({
           isGenerating={isGenerating}
           dispatch={dispatchGame}
         />
+
+        {/* Zero-CLS floating overlay notices: combos, errors & hints NEVER push the board down */}
+        <div className="play-floating-notices" aria-live="polite">
+          {liveComboLabel && game.lastEvent === 'place-mouse' && !game.lastError && !game.activeHint && (
+            <div
+              key={`combo-${game.eventSeq}`}
+              className={`combo-pill combo-pill--floating combo-pill--tier-${comboTier}`}
+              role="status"
+            >
+              <span className="combo-pill-icon" aria-hidden="true">
+                {comboTier >= 3 ? <FlameIcon size={15} /> : <SparkleIcon size={15} />}
+              </span>
+              <span>{liveComboLabel}</span>
+            </div>
+          )}
+
+          {game.lastError && (
+            <div
+              className="feedback-banner feedback-banner--error feedback-banner--floating"
+              role="alert"
+            >
+              <span>{game.lastError.message}</span>
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm"
+                onClick={() => dispatchGame({ type: 'CLEAR_ERROR' })}
+                aria-label="Dismiss error"
+              >
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  aria-hidden="true"
+                >
+                  <path d="M4 4l8 8M12 4l-8 8" />
+                </svg>
+              </button>
+            </div>
+          )}
+
+          {game.activeHint && (
+            <div
+              className="feedback-banner feedback-banner--hint feedback-banner--floating"
+              role="status"
+            >
+              <div>
+                <strong>{game.activeHint.technique}:</strong> {game.activeHint.explanation}
+              </div>
+              <div className="feedback-actions">
+                <button
+                  id="btn-apply-hint"
+                  type="button"
+                  className="btn btn--primary btn--sm"
+                  onClick={() => {
+                    haptics.tap();
+                    dispatchGame({ type: 'APPLY_SMART_HINT', autoX: settings.autoX });
+                  }}
+                >
+                  Apply
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--sm"
+                  onClick={() => {
+                    haptics.tap();
+                    dispatchGame({ type: 'DISMISS_HINT' });
+                  }}
+                >
+                  OK
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
 
         {showIntroBanner && (
           <button
@@ -421,25 +510,27 @@ export function PlayView({
         )}
       </div>
 
-      {game.status === 'won' ? (
-        <div className="feedback-banner feedback-banner--hint" style={{ alignItems: 'center' }}>
-          <span>
-            <strong>Cleared in {formatTime(game.elapsedSec)}!</strong>
-          </span>
-          <button type="button" className="btn btn--primary btn--sm" onClick={onAdvanceAfterWin}>
-            {game.puzzle.levelNumber !== undefined
-              ? `Level ${game.puzzle.levelNumber + 1}`
-              : 'Next Board'}
-          </button>
-        </div>
-      ) : (
-        <Toolbar
-          game={game}
-          settings={settings}
-          dispatch={dispatchGame}
-          updateSettings={updateSettings}
-        />
-      )}
+      <div className="play-bottom-dock">
+        {game.status === 'won' ? (
+          <div className="feedback-banner feedback-banner--hint" style={{ alignItems: 'center' }}>
+            <span>
+              <strong>Cleared in {formatTime(game.elapsedSec)}!</strong>
+            </span>
+            <button type="button" className="btn btn--primary btn--sm" onClick={onAdvanceAfterWin}>
+              {game.puzzle.levelNumber !== undefined
+                ? `Level ${game.puzzle.levelNumber + 1}`
+                : 'Next Board'}
+            </button>
+          </div>
+        ) : (
+          <Toolbar
+            game={game}
+            settings={settings}
+            dispatch={dispatchGame}
+            updateSettings={updateSettings}
+          />
+        )}
+      </div>
     </main>
   );
 }

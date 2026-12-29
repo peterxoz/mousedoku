@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { soundEngine } from '../audio/soundEngine';
 import { getMouseById } from '../data/mice';
 import type { GameAction, GameState } from '../state/gameReducer';
@@ -28,9 +28,80 @@ export function Toolbar({ game, settings, dispatch, updateSettings }: ToolbarPro
   const equippedMouse = getMouseById(settings.equippedMouseId);
 
   const [pulseSeq, setPulseSeq] = useState({ reveal: 0, hint: 0, sweep: 0, undo: 0 });
+  const revealIconRef = useRef<HTMLSpanElement | null>(null);
+  const hintIconRef = useRef<HTMLSpanElement | null>(null);
+  const sweepIconRef = useRef<HTMLSpanElement | null>(null);
+  const undoIconRef = useRef<HTMLSpanElement | null>(null);
+
+  const animateToolIcon = (
+    el: HTMLSpanElement | null,
+    keyframes: Keyframe[],
+    duration: number,
+    easing: string,
+  ) => {
+    if (
+      !el ||
+      typeof el.animate !== 'function' ||
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+    el.animate(keyframes, { duration, easing });
+  };
 
   const triggerPulse = (key: keyof typeof pulseSeq) => {
     setPulseSeq((prev) => ({ ...prev, [key]: prev[key] + 1 }));
+    if (key === 'reveal') {
+      animateToolIcon(
+        revealIconRef.current,
+        [
+          { transform: 'scale(1)' },
+          { transform: 'scale(0.82)', offset: 0.35 },
+          { transform: 'scale(1.18)', offset: 0.7 },
+          { transform: 'scale(1)' },
+        ],
+        420,
+        'cubic-bezier(0.22, 1.45, 0.36, 1)',
+      );
+    } else if (key === 'hint') {
+      animateToolIcon(
+        hintIconRef.current,
+        [
+          { transform: 'scale(1)', filter: 'brightness(1)' },
+          {
+            transform: 'scale(1.2)',
+            filter: 'brightness(1.32) drop-shadow(0 0 8px rgba(245, 166, 35, 0.8))',
+            offset: 0.45,
+          },
+          { transform: 'scale(1)', filter: 'brightness(1)' },
+        ],
+        460,
+        'ease-out',
+      );
+    } else if (key === 'sweep') {
+      animateToolIcon(
+        sweepIconRef.current,
+        [
+          { transform: 'rotate(0deg) scale(1)' },
+          { transform: 'rotate(-18deg) scale(1.14)', offset: 0.35 },
+          { transform: 'rotate(14deg) scale(1.08)', offset: 0.7 },
+          { transform: 'rotate(0deg) scale(1)' },
+        ],
+        420,
+        'cubic-bezier(0.22, 1.35, 0.36, 1)',
+      );
+    } else if (key === 'undo') {
+      animateToolIcon(
+        undoIconRef.current,
+        [
+          { transform: 'rotate(0deg)' },
+          { transform: 'rotate(-380deg)', offset: 0.7 },
+          { transform: 'rotate(-360deg)' },
+        ],
+        360,
+        'cubic-bezier(0.22, 1.25, 0.36, 1)',
+      );
+    }
   };
 
   return (
@@ -54,7 +125,7 @@ export function Toolbar({ game, settings, dispatch, updateSettings }: ToolbarPro
             <span key={`rip-r-${pulseSeq.reveal}`} className="circle-tool-ripple" aria-hidden="true" />
           )}
           <span className="circle-tool-badge">∞</span>
-          <span key={pulseSeq.reveal} className={pulseSeq.reveal > 0 ? 'tool-anim-bounce' : ''}>
+          <span ref={revealIconRef} className="tool-icon-anchor">
             <HelperRevealIcon mouse={equippedMouse} />
           </span>
         </button>
@@ -78,7 +149,7 @@ export function Toolbar({ game, settings, dispatch, updateSettings }: ToolbarPro
             <span key={`rip-h-${pulseSeq.hint}`} className="circle-tool-ripple" aria-hidden="true" />
           )}
           <span className="circle-tool-badge">∞</span>
-          <span key={pulseSeq.hint} className={pulseSeq.hint > 0 ? 'tool-anim-glow' : ''}>
+          <span ref={hintIconRef} className="tool-icon-anchor">
             <HelperBulbIcon />
           </span>
         </button>
@@ -100,7 +171,7 @@ export function Toolbar({ game, settings, dispatch, updateSettings }: ToolbarPro
             <span key={`rip-s-${pulseSeq.sweep}`} className="circle-tool-ripple" aria-hidden="true" />
           )}
           <span className="circle-tool-badge">×3</span>
-          <span key={pulseSeq.sweep} className={pulseSeq.sweep > 0 ? 'tool-anim-swish' : ''}>
+          <span ref={sweepIconRef} className="tool-icon-anchor">
             <HelperSweepIcon />
           </span>
         </button>
@@ -124,7 +195,7 @@ export function Toolbar({ game, settings, dispatch, updateSettings }: ToolbarPro
           {game.history.length > 0 && (
             <span className="circle-tool-badge">{game.history.length}</span>
           )}
-          <span key={pulseSeq.undo} className={pulseSeq.undo > 0 ? 'tool-anim-spin' : ''}>
+          <span ref={undoIconRef} className="tool-icon-anchor">
             <HelperUndoIcon />
           </span>
         </button>

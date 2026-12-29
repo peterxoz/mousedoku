@@ -69,7 +69,9 @@ export function useGameStore() {
         soundEngine.playUndo();
         break;
       case 'place-mouse':
-        soundEngine.playPlaceMouse(game.combo);
+        if (game.lastEarnedPoints > 0 || game.combo > 0) {
+          soundEngine.playPlaceMouse(game.combo);
+        }
         break;
       case 'mistake':
         soundEngine.playMistake();
@@ -89,7 +91,7 @@ export function useGameStore() {
       default:
         break;
     }
-  }, [game.eventSeq, game.lastEvent, game.combo]);
+  }, [game.eventSeq, game.lastEvent, game.combo, game.lastEarnedPoints]);
 
   // Web Worker for non-blocking random puzzle generation + pre-buffer
   const workerRef = useRef<Worker | null>(null);

@@ -1,4 +1,4 @@
-import { useState, type MouseEvent } from 'react';
+import { type MouseEvent } from 'react';
 import { soundEngine } from '../audio/soundEngine';
 import { MOUSE_COMPANIONS, type MouseCompanion } from '../data/mice';
 import type { UserSettings } from '../state/storage';
@@ -12,9 +12,28 @@ interface BurrowViewProps {
   updateSettings: (patch: Partial<UserSettings>) => void;
 }
 
+function bounceCardAvatar(cardEl: Element | null) {
+  const avatar = cardEl?.querySelector<HTMLElement>('.mouse-card-avatar');
+  if (
+    !avatar ||
+    typeof avatar.animate !== 'function' ||
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  ) {
+    return;
+  }
+  avatar.animate(
+    [
+      { transform: 'translateY(0) scale(1, 1)' },
+      { transform: 'translateY(-14px) scale(0.88, 1.16)', offset: 0.35 },
+      { transform: 'translateY(3px) scale(1.14, 0.86)', offset: 0.68 },
+      { transform: 'translateY(0) scale(1, 1)' },
+    ],
+    { duration: 460, easing: 'cubic-bezier(0.22, 1.45, 0.36, 1)' },
+  );
+}
+
 export function BurrowView({ unlockedMice, settings, updateSettings }: BurrowViewProps) {
   const unlockedIds = new Set(unlockedMice.map((m) => m.id));
-  const [bounced, setBounced] = useState<{ id: string; seq: number }>({ id: '', seq: 0 });
   const totalCount = MOUSE_COMPANIONS.length;
   const progressPct = Math.round((unlockedMice.length / Math.max(1, totalCount)) * 100);
 
@@ -27,13 +46,12 @@ export function BurrowView({ unlockedMice, settings, updateSettings }: BurrowVie
   const handleEquipMouse = (e: MouseEvent<HTMLButtonElement>, mouse: MouseCompanion) => {
     soundEngine.playPlaceMouse(3);
     emitFxFromElement(e.currentTarget, 'mouse');
-    setBounced((prev) => ({ id: mouse.id, seq: prev.seq + 1 }));
+    bounceCardAvatar(e.currentTarget.closest('.mouse-card'));
     updateSettings({ equippedMouseId: mouse.id, varietyMix: false });
   };
 
   const handlePreviewBounce = (
     e: MouseEvent<HTMLButtonElement>,
-    mouse: MouseCompanion,
     unlocked: boolean,
   ) => {
     if (!unlocked) {
@@ -42,7 +60,7 @@ export function BurrowView({ unlockedMice, settings, updateSettings }: BurrowVie
     }
     soundEngine.playMascotGiggle();
     emitFxFromElement(e.currentTarget, 'pet');
-    setBounced((prev) => ({ id: mouse.id, seq: prev.seq + 1 }));
+    bounceCardAvatar(e.currentTarget.closest('.mouse-card'));
   };
 
   return (
@@ -96,7 +114,6 @@ export function BurrowView({ unlockedMice, settings, updateSettings }: BurrowVie
         {MOUSE_COMPANIONS.map((mouse) => {
           const unlocked = unlockedIds.has(mouse.id);
           const equipped = !settings.varietyMix && settings.equippedMouseId === mouse.id;
-          const isBouncing = bounced.id === mouse.id && bounced.seq > 0;
           return (
             <div
               key={mouse.id}
@@ -107,13 +124,10 @@ export function BurrowView({ unlockedMice, settings, updateSettings }: BurrowVie
               <button
                 type="button"
                 className="mouse-card-avatar-btn"
-                onClick={(e) => handlePreviewBounce(e, mouse, unlocked)}
+                onClick={(e) => handlePreviewBounce(e, unlocked)}
                 aria-label={unlocked ? `Say hi to ${mouse.name}` : `${mouse.name} (locked)`}
               >
-                <span
-                  key={isBouncing ? `b-${bounced.seq}` : 'idle'}
-                  className={`mouse-card-avatar ${isBouncing ? 'mouse-card-avatar--bounce' : ''}`}
-                >
+                <span className="mouse-card-avatar">
                   <MouseSvg mouse={mouse} />
                 </span>
               </button>

@@ -40,7 +40,7 @@ export function MousedokuLogo({ className = '' }: { className?: string }) {
       </defs>
 
       <g filter={`url(#logo-sh-${uid})`}>
-        {/* Top row: M [Periwinkle Mouse-O] U S E — centered around x = 150 */}
+        {/* Top row: M [Periwinkle Mouse-O] U S E — tightly kerned & centered around x = 150 */}
         <g
           fill={`url(#logo-cocoa-${uid})`}
           fontFamily="var(--font-display)"
@@ -48,14 +48,14 @@ export function MousedokuLogo({ className = '' }: { className?: string }) {
           fontSize="54"
           textAnchor="middle"
         >
-          <text x="53" y="54">M</text>
-          <text x="166.5" y="54">U</text>
-          <text x="211.5" y="54">S</text>
-          <text x="254" y="54">E</text>
+          <text x="65" y="54">M</text>
+          <text x="169" y="54">U</text>
+          <text x="206.5" y="54">S</text>
+          <text x="241.5" y="54">E</text>
         </g>
 
-        {/* Sculpted Periwinkle Mouse-Ear Open O centered at x = 112 */}
-        <g transform="translate(112, 34)">
+        {/* Sculpted Periwinkle Mouse-Ear Open O centered at x = 119.5 */}
+        <g transform="translate(119.5, 34)">
           <circle cx="-16" cy="-19" r="10.2" fill={`url(#logo-peri-${uid})`} />
           <circle cx="16" cy="-19" r="10.2" fill={`url(#logo-peri-${uid})`} />
           <circle cx="-15.6" cy="-18.6" r="5.3" fill="#CBD7FF" />
@@ -77,7 +77,7 @@ export function MousedokuLogo({ className = '' }: { className?: string }) {
           />
         </g>
 
-        {/* Bottom row: D [Amber-O] K U — centered around x = 150 */}
+        {/* Bottom row: D [Amber-O] K U — tightly kerned & centered around x = 150 */}
         <g
           fill={`url(#logo-cocoa-${uid})`}
           fontFamily="var(--font-display)"
@@ -85,13 +85,13 @@ export function MousedokuLogo({ className = '' }: { className?: string }) {
           fontSize="58"
           textAnchor="middle"
         >
-          <text x="68" y="110">D</text>
-          <text x="181.5" y="110">K</text>
-          <text x="232" y="110">U</text>
+          <text x="78" y="110">D</text>
+          <text x="181" y="110">K</text>
+          <text x="222.5" y="110">U</text>
         </g>
 
-        {/* Glossy Amber-Orange Open O centered at x = 125 */}
-        <g transform="translate(125, 89)">
+        {/* Glossy Amber-Orange Open O centered at x = 130 */}
+        <g transform="translate(130, 89)">
           <path
             d="M-11 20 C-21 16, -23 6, -22 -3 C-20 -16, -11 -22, 0 -22 C11 -22, 20 -16, 22 -3 C23 6, 21 16, 11 20"
             fill="none"
@@ -111,14 +111,14 @@ export function MousedokuLogo({ className = '' }: { className?: string }) {
 
         {/* Playful curling striped mouse tail sweeping from K under DOKU */}
         <path
-          d="M170 104 C168 122, 148 131, 124 126"
+          d="M175 104 C172 122, 152 131, 129 126"
           fill="none"
           stroke={`url(#logo-cocoa-${uid})`}
           strokeWidth="8.6"
           strokeLinecap="round"
         />
         <path
-          d="M156.5 119 L152.5 126 M143 123 L140.5 130"
+          d="M161.5 119 L157.5 126 M148 123 L145.5 130"
           stroke="#FAF5F0"
           strokeWidth="3"
           strokeLinecap="round"
@@ -126,7 +126,7 @@ export function MousedokuLogo({ className = '' }: { className?: string }) {
 
         {/* Subtle golden sparkle accent near tail tip */}
         <path
-          d="M108 117 L109.7 121.6 L114.3 123.3 L109.7 125 L108 129.6 L106.3 125 L101.7 123.3 L106.3 121.6 Z"
+          d="M113 117 L114.7 121.6 L119.3 123.3 L114.7 125 L113 129.6 L111.3 125 L106.7 123.3 L111.3 121.6 Z"
           fill="#FFBA38"
         />
       </g>
@@ -438,20 +438,7 @@ export function StandingMouseMascot({
       aria-hidden="true"
     >
       {/* Grounded soft oval floor shadow */}
-      <span
-        className="mascot-floor-shadow"
-        style={{
-          position: 'absolute',
-          left: '16%',
-          right: '16%',
-          bottom: '0.5%',
-          height: '8.5%',
-          borderRadius: '50%',
-          background:
-            'radial-gradient(ellipse at center, rgba(84, 52, 32, 0.28) 0%, rgba(84, 52, 32, 0.1) 55%, rgba(84, 52, 32, 0) 100%)',
-          pointerEvents: 'none',
-        }}
-      />
+      <span className="mascot-floor-shadow" />
       <img
         src="./art/mouse-hero.webp"
         alt=""

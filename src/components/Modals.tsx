@@ -1,4 +1,4 @@
-import { useEffect, type CSSProperties, type MouseEvent } from 'react';
+import { type CSSProperties, type MouseEvent } from 'react';
 import { soundEngine } from '../audio/soundEngine';
 import type { MouseCompanion } from '../data/mice';
 import { emitFxFromElement } from '../utils/haptics';
@@ -59,10 +59,6 @@ export function OutOfCheeseModal({
   onKeepGoing: () => void;
   onSkipLevel?: () => void;
 }) {
-  useEffect(() => {
-    soundEngine.playLose();
-  }, []);
-
   const handleClaimCheese = (e: MouseEvent<HTMLButtonElement>) => {
     soundEngine.playButtonTap();
     emitFxFromElement(e.currentTarget, 'reveal');

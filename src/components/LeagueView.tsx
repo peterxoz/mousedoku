@@ -51,7 +51,7 @@ const RIVAL_POOL: Array<{
   countryCode: string;
   baseOffset: number;
 }> = [
-  { id: 'r1', name: 'CheddarWhisker', avatarId: 'calico-mouse', frameId: 'royal-cheese', countryCode: 'US', baseOffset: 42 },
+  { id: 'r1', name: 'CheddarPaw', avatarId: 'calico-mouse', frameId: 'royal-cheese', countryCode: 'US', baseOffset: 42 },
   { id: 'r2', name: 'BrieNibbler', avatarId: 'corgi', frameId: 'gold-crown', countryCode: 'FR', baseOffset: 34 },
   { id: 'r3', name: 'GoudaScout', avatarId: 'panda', frameId: 'meadow-leaf', countryCode: 'NL', baseOffset: 27 },
   { id: 'r4', name: 'MochiPaws', avatarId: 'chick', frameId: 'berry-bow', countryCode: 'JP', baseOffset: 21 },

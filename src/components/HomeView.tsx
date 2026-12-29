@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { soundEngine } from '../audio/soundEngine';
 import type { MouseCompanion } from '../data/mice';
 import type { PlayerProfile } from '../state/storage';
@@ -52,7 +52,7 @@ export function HomeView({
   onOpenSettings,
 }: HomeViewProps) {
   const [countdown, setCountdown] = useState<string>(() => getCountdownToMidnight());
-  const [giggleSeq, setGiggleSeq] = useState(0);
+  const mascotHopRef = useRef<HTMLSpanElement | null>(null);
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -69,16 +69,27 @@ export function HomeView({
   const handleMascotTap = (e: React.MouseEvent<HTMLButtonElement>) => {
     soundEngine.playMascotGiggle();
     emitFxFromElement(e.currentTarget, 'pet');
-    setGiggleSeq((s) => s + 1);
+    const hopEl = mascotHopRef.current;
+    if (
+      hopEl &&
+      typeof hopEl.animate === 'function' &&
+      !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ) {
+      hopEl.animate(
+        [
+          { transform: 'scale(1, 1) translateY(0) rotate(0deg)' },
+          { transform: 'scale(1.16, 0.84) translateY(6px) rotate(-4deg)', offset: 0.2 },
+          { transform: 'scale(0.92, 1.12) translateY(-22px) rotate(6deg)', offset: 0.52 },
+          { transform: 'scale(1.06, 0.94) translateY(2px) rotate(-2deg)', offset: 0.78 },
+          { transform: 'scale(1, 1) translateY(0) rotate(0deg)' },
+        ],
+        { duration: 560, easing: 'cubic-bezier(0.22, 1.48, 0.36, 1)' },
+      );
+    }
   };
 
   return (
     <div className="home-screen screen-enter">
-      {/* Animated drifting Home checkerboard background that fades cleanly past the title */}
-      <div className="home-bg-backdrop" aria-hidden="true">
-        <div className="home-bg-scroll-layer" />
-      </div>
-
       {/* Top Bar: Framed Profile Avatar · Floating Streak Pill · Settings Circle */}
       <header className="home-topbar home-rise" style={{ '--rise-delay': '0ms' } as CSSProperties}>
         <button
@@ -148,7 +159,7 @@ export function HomeView({
           onClick={handleMascotTap}
           aria-label={`Say hi to ${equippedMouse.name}`}
         >
-          <span key={`hop-${giggleSeq}`} className={giggleSeq > 0 ? 'mascot-hop-wrap' : ''}>
+          <span ref={mascotHopRef} className="mascot-hop-anchor">
             <StandingMouseMascot mouse={equippedMouse} className="home-mascot-svg" />
           </span>
         </button>
