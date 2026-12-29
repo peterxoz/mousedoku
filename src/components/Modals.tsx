@@ -1,5 +1,8 @@
+import { useEffect, type CSSProperties, type MouseEvent } from 'react';
 import { soundEngine } from '../audio/soundEngine';
 import type { MouseCompanion } from '../data/mice';
+import { emitFxFromElement } from '../utils/haptics';
+import { RuleDiagramSvg } from './MousedokuArt';
 import { MouseSvg } from './MouseSvg';
 import { CryingMouseMascot } from './ProfileAvatars';
 
@@ -7,9 +10,39 @@ export { SettingsModal } from './SettingsModal';
 export { StatsModal } from './StatsModal';
 export { WinModal } from './WinModal';
 
+const AMBIENT_TEARS = [
+  { left: '22%', top: '16%', delay: '0s', duration: '2.1s' },
+  { left: '78%', top: '20%', delay: '0.55s', duration: '2.3s' },
+  { left: '16%', top: '44%', delay: '1.1s', duration: '1.9s' },
+  { left: '84%', top: '42%', delay: '0.25s', duration: '2.4s' },
+  { left: '34%', top: '12%', delay: '1.4s', duration: '2.0s' },
+  { left: '66%', top: '14%', delay: '0.85s', duration: '2.2s' },
+];
+
+function CloseSvg() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <line x1="18" y1="6" x2="6" y2="18" />
+      <line x1="6" y1="6" x2="18" y2="18" />
+    </svg>
+  );
+}
+
 /**
  * Full-screen dramatic "Out of Cheese" overlay matching photo-2.png 1:1
- * (crying mouse holding cracked Golden Cheese, Remaining count, Get 1 Cheese FREE, Restart, Skip Level).
+ * (pulsing golden spotlight behind 3D crying mouse holding cracked Golden Cheese,
+ * subtle ambient tears, Remaining count, pulsing sky-blue Get 1 Cheese pill with top-right FREE badge,
+ * Restart, Skip Level).
  */
 export function OutOfCheeseModal({
   mouse,
@@ -26,14 +59,46 @@ export function OutOfCheeseModal({
   onKeepGoing: () => void;
   onSkipLevel?: () => void;
 }) {
+  useEffect(() => {
+    soundEngine.playLose();
+  }, []);
+
+  const handleClaimCheese = (e: MouseEvent<HTMLButtonElement>) => {
+    soundEngine.playButtonTap();
+    emitFxFromElement(e.currentTarget, 'reveal');
+    onKeepGoing();
+  };
+
   return (
-    <div className="out-of-cheese-backdrop" role="dialog" aria-modal="true" aria-labelledby="lose-title">
+    <div
+      className="out-of-cheese-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="lose-title"
+    >
       <div className="out-of-cheese-stage">
         <h2 id="lose-title" className="out-of-cheese-title">
           Out of Cheese
         </h2>
 
         <div className="out-of-cheese-art">
+          <div className="ooc-spotlight" aria-hidden="true" />
+          <div className="ooc-ambient-tears" aria-hidden="true">
+            {AMBIENT_TEARS.map((tear, idx) => (
+              <span
+                key={idx}
+                className="ooc-ambient-tear"
+                style={
+                  {
+                    left: tear.left,
+                    top: tear.top,
+                    animationDelay: tear.delay,
+                    animationDuration: tear.duration,
+                  } as CSSProperties
+                }
+              />
+            ))}
+          </div>
           <CryingMouseMascot mouse={mouse} />
         </div>
 
@@ -50,13 +115,11 @@ export function OutOfCheeseModal({
           <button
             id="btn-lose-refill"
             type="button"
-            className="ooc-pill ooc-pill--primary"
-            onClick={() => {
-              soundEngine.playButtonTap();
-              onKeepGoing();
-            }}
+            className="ooc-pill ooc-pill--primary ooc-pill--pulse"
+            onClick={handleClaimCheese}
           >
-            <span className="ooc-free-badge">FREE</span>
+            <span className="hero-pill-sheen" aria-hidden="true" />
+            <span className="ooc-free-badge ooc-free-badge--corner">FREE</span>
             <span>Get 1 Cheese</span>
           </button>
 
@@ -92,6 +155,12 @@ export function OutOfCheeseModal({
 }
 
 export function TutorialModal({ onClose }: { onClose: () => void }) {
+  const handleGotIt = (e: MouseEvent<HTMLButtonElement>) => {
+    soundEngine.playButtonTap();
+    emitFxFromElement(e.currentTarget, 'button');
+    onClose();
+  };
+
   return (
     <div
       className="modal-backdrop"
@@ -105,8 +174,16 @@ export function TutorialModal({ onClose }: { onClose: () => void }) {
           <h2 id="help-title" className="sheet-title">
             How to Play
           </h2>
-          <button type="button" className="sheet-close-btn" onClick={onClose} aria-label="Close">
-            ✕
+          <button
+            type="button"
+            className="sheet-close-btn"
+            onClick={() => {
+              soundEngine.playButtonTap();
+              onClose();
+            }}
+            aria-label="Close"
+          >
+            <CloseSvg />
           </button>
         </div>
 
@@ -115,32 +192,48 @@ export function TutorialModal({ onClose }: { onClose: () => void }) {
             Every board has one exact answer you can find with logic alone.
           </p>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-            <div className="stat-tile">
-              <strong style={{ fontSize: '0.92rem', fontWeight: 600 }}>1. One mouse per color</strong>
-              <span className="setting-sub">Each colored region holds one mouse.</span>
+          <div className="tutorial-rules-list">
+            <div className="tutorial-rule-card">
+              <div className="tutorial-rule-diagram">
+                <RuleDiagramSvg kind="color" />
+              </div>
+              <div className="tutorial-rule-copy">
+                <strong>1. One mouse per color</strong>
+                <span className="setting-sub">Each colored region holds exactly one mouse.</span>
+              </div>
             </div>
-            <div className="stat-tile">
-              <strong style={{ fontSize: '0.92rem', fontWeight: 600 }}>
-                2. One mouse per row and column
-              </strong>
-              <span className="setting-sub">No two mice can share a row or column.</span>
+
+            <div className="tutorial-rule-card">
+              <div className="tutorial-rule-diagram">
+                <RuleDiagramSvg kind="line" />
+              </div>
+              <div className="tutorial-rule-copy">
+                <strong>2. One mouse per row &amp; column</strong>
+                <span className="setting-sub">No two mice can share the same row or column.</span>
+              </div>
             </div>
-            <div className="stat-tile">
-              <strong style={{ fontSize: '0.92rem', fontWeight: 600 }}>3. Mice cannot touch</strong>
-              <span className="setting-sub">
-                Mice block all 8 surrounding squares, including diagonal corners.
-              </span>
+
+            <div className="tutorial-rule-card">
+              <div className="tutorial-rule-diagram">
+                <RuleDiagramSvg kind="touch" />
+              </div>
+              <div className="tutorial-rule-copy">
+                <strong>3. Mice cannot touch</strong>
+                <span className="setting-sub">
+                  Mice block all 8 surrounding squares, including diagonal corners.
+                </span>
+              </div>
             </div>
           </div>
 
-          <div className="stat-tile" style={{ background: 'var(--accent-soft)', borderColor: 'var(--accent)' }}>
+          <div className="stat-tile tutorial-controls-card">
             <strong style={{ fontSize: '0.9rem', fontWeight: 600 }}>Controls</strong>
             <span className="setting-sub" style={{ color: 'var(--ink)' }}>
               • Tap once to mark <strong>X</strong> (never costs a cheese wedge).
               <br />• Drag across squares to mark several <strong>X</strong>s at once.
               <br />• Double-tap (or right-click on desktop) to place a <strong>Mouse</strong>.
-              <br />• Switch to <strong>Toggle</strong> mode in Settings if you prefer single-tap placement.
+              <br />• Switch to <strong>Toggle</strong> mode in Settings if you prefer single-tap
+              placement.
             </span>
           </div>
 
@@ -148,12 +241,10 @@ export function TutorialModal({ onClose }: { onClose: () => void }) {
             id="btn-tutorial-got-it"
             type="button"
             className="hero-pill-btn hero-pill-btn--orange hero-pill-btn--compact"
-            onClick={() => {
-              soundEngine.playButtonTap();
-              onClose();
-            }}
+            onClick={handleGotIt}
           >
-            Got It
+            <span className="hero-pill-gloss" aria-hidden="true" />
+            <span>Got It</span>
           </button>
         </div>
       </div>

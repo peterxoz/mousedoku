@@ -5,6 +5,7 @@ import { THEME_PALETTES } from '../data/palettes';
 import type { Coord } from '../engine/types';
 import type { GameAction, GameState } from '../state/gameReducer';
 import type { UserSettings } from '../state/storage';
+import { emitFxConfettiCannon, emitFxFromElement, haptics } from '../utils/haptics';
 import { RegionProgressMouse } from './MousedokuArt';
 import { MouseSvg } from './MouseSvg';
 import { RegionPattern } from './RegionPattern';
@@ -18,6 +19,8 @@ interface BoardProps {
 }
 
 const SPARKLE_ANGLES = [0, 45, 90, 135, 180, 225, 270, 315];
+const LONG_PRESS_MS = 380;
+const LONG_PRESS_MOVE_TOLERANCE_PX = 10;
 
 export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: BoardProps) {
   const {
@@ -34,34 +37,290 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
     lastSweepCells,
     boardAnimSeq,
     eventSeq,
+    lastEvent,
   } = game;
   const n = puzzle.size;
   const palette = THEME_PALETTES[settings.theme] ?? THEME_PALETTES.classic;
   const equippedMouse = getMouseById(settings.equippedMouseId);
 
-  // Gravity raindrop tile drop wave on new board or reset (matching photo-10!)
+  const boardGridRef = useRef<HTMLDivElement | null>(null);
+  const fxTimersRef = useRef<Set<number>>(new Set());
+
+  const scheduleFx = useCallback((fn: () => void, delayMs: number) => {
+    if (delayMs <= 0) {
+      fn();
+      return;
+    }
+    const id = window.setTimeout(() => {
+      fxTimersRef.current.delete(id);
+      fn();
+    }, delayMs);
+    fxTimersRef.current.add(id);
+  }, []);
+
+  useEffect(() => {
+    const timers = fxTimersRef.current;
+    return () => {
+      timers.forEach((id) => window.clearTimeout(id));
+      timers.clear();
+    };
+  }, []);
+
+  const getCellEl = useCallback((row: number, col: number): HTMLElement | null => {
+    return (
+      boardGridRef.current?.querySelector<HTMLElement>(
+        `[data-cell-row="${row}"][data-cell-col="${col}"]`,
+      ) ?? null
+    );
+  }, []);
+
+  // Dramatic raindrop gravity tile drop wave on new board or reset (~780ms, bottom-row-first)
   const enterKey = `${puzzle.id}-${boardAnimSeq ?? 1}`;
   const [settledEnterKey, setSettledEnterKey] = useState<string | null>(null);
+  const playedDropKeyRef = useRef<string | null>(null);
+
   useEffect(() => {
-    const durationMs = Math.min(720, 420 + n * 28);
-    const id = window.setTimeout(() => setSettledEnterKey(enterKey), durationMs);
+    if (playedDropKeyRef.current !== enterKey) {
+      playedDropKeyRef.current = enterKey;
+      soundEngine.playBoardDrop(n);
+      haptics.boardCascade();
+    }
+    const enterDurationMs = Math.min(820, Math.max(720, 560 + n * 26));
+    const id = window.setTimeout(() => setSettledEnterKey(enterKey), enterDurationMs);
     return () => window.clearTimeout(id);
   }, [enterKey, n]);
   const isEntering = settledEnterKey !== enterKey;
 
+  // Board-wide mistake shake synced to lastError.id (async settle, zero sync setState in effect)
+  const errorId = lastError?.id ?? null;
+  const [settledShakeErrorId, setSettledShakeErrorId] = useState<number | null>(null);
+  useEffect(() => {
+    if (errorId === null) return;
+    const id = window.setTimeout(() => setSettledShakeErrorId(errorId), 460);
+    return () => window.clearTimeout(id);
+  }, [errorId]);
+  const isBoardShaking = errorId !== null && settledShakeErrorId !== errorId;
+
+  // Orchestrate dramatic Canvas2D particle bursts & haptics on every reducer event
+  const lastFxSeqRef = useRef(eventSeq);
+  useEffect(() => {
+    if (eventSeq === lastFxSeqRef.current) return;
+    lastFxSeqRef.current = eventSeq;
+
+    const getRegionColor = (r: number, c: number) =>
+      palette.regionColors[puzzle.regions[r][c] % palette.regionColors.length];
+
+    if (lastEvent === 'place-mouse' || lastEvent === 'win') {
+      if (lastPlacedCell) {
+        const el = getCellEl(lastPlacedCell.row, lastPlacedCell.col);
+        const regColor = getRegionColor(lastPlacedCell.row, lastPlacedCell.col);
+        const isRevealed = lastEarnedPoints === 0 && game.combo === 0;
+
+        if (isRevealed) {
+          emitFxFromElement(el, 'reveal', { color: '#F6C445' });
+          haptics.reveal();
+        } else {
+          const combo = game.combo;
+          const label =
+            combo >= 5
+              ? `LEGENDARY ×${combo}`
+              : combo === 4
+                ? 'ON FIRE ×4!'
+                : combo === 3
+                  ? 'BRILLIANT ×3!'
+                  : combo === 2
+                    ? 'SWEET ×2!'
+                    : undefined;
+          emitFxFromElement(el, combo >= 2 ? 'combo' : 'mouse', {
+            color: regColor,
+            label,
+          });
+          haptics.placeMouse(combo);
+        }
+
+        // Sparkling line-clear wave radiating outward along the cleared row and column
+        soundEngine.playLineClear();
+        haptics.lineCleared();
+        for (let d = 1; d < n; d++) {
+          if (n >= 8 && d > 2 && d % 2 === 1) continue;
+          const ring: Coord[] = [
+            { row: lastPlacedCell.row, col: lastPlacedCell.col - d },
+            { row: lastPlacedCell.row, col: lastPlacedCell.col + d },
+            { row: lastPlacedCell.row - d, col: lastPlacedCell.col },
+            { row: lastPlacedCell.row + d, col: lastPlacedCell.col },
+          ];
+          for (const pos of ring) {
+            if (pos.row >= 0 && pos.row < n && pos.col >= 0 && pos.col < n) {
+              scheduleFx(() => {
+                const lineEl = getCellEl(pos.row, pos.col);
+                if (lineEl) {
+                  emitFxFromElement(lineEl, 'line-clear', {
+                    color: getRegionColor(pos.row, pos.col),
+                    count: 4,
+                  });
+                }
+              }, d * 34);
+            }
+          }
+        }
+      }
+      return;
+    }
+
+    if (lastEvent === 'mark-x') {
+      haptics.markX();
+      const targets = lastMarkedXCells.slice(0, 6);
+      targets.forEach((pos, idx) => {
+        scheduleFx(() => {
+          emitFxFromElement(getCellEl(pos.row, pos.col), 'mark-x', {
+            color: getRegionColor(pos.row, pos.col),
+          });
+        }, idx * 24);
+      });
+      return;
+    }
+
+    if (lastEvent === 'erase-x') {
+      haptics.eraseX();
+      return;
+    }
+
+    if (lastEvent === 'mistake' || lastEvent === 'lose') {
+      if (lastEvent === 'lose') {
+        haptics.outOfCheese();
+      } else {
+        haptics.mistake();
+      }
+      if (lastError) {
+        emitFxFromElement(
+          getCellEl(lastError.cell.row, lastError.cell.col),
+          lastEvent === 'lose' ? 'lose' : 'mistake',
+          { color: '#EF443E' },
+        );
+        lastError.conflictCells.forEach((pos) => {
+          scheduleFx(() => {
+            emitFxFromElement(getCellEl(pos.row, pos.col), 'mistake', {
+              color: '#EF443E',
+              count: 5,
+            });
+          }, 70);
+        });
+      }
+      return;
+    }
+
+    if (lastEvent === 'hint') {
+      haptics.hint();
+      activeHint?.targetCells.forEach((pos, idx) => {
+        scheduleFx(() => {
+          emitFxFromElement(getCellEl(pos.row, pos.col), 'hint', { color: '#F6C445' });
+        }, idx * 60);
+      });
+      return;
+    }
+
+    if (lastEvent === 'sweep') {
+      haptics.sweep();
+      lastSweepCells.forEach((pos, idx) => {
+        scheduleFx(() => {
+          emitFxFromElement(getCellEl(pos.row, pos.col), 'sweep', { color: '#F8C646' });
+        }, idx * 85);
+      });
+      return;
+    }
+
+    if (lastEvent === 'undo') {
+      haptics.undo();
+    }
+  }, [
+    activeHint,
+    eventSeq,
+    game.combo,
+    getCellEl,
+    lastEarnedPoints,
+    lastError,
+    lastEvent,
+    lastMarkedXCells,
+    lastPlacedCell,
+    lastSweepCells,
+    n,
+    palette.regionColors,
+    puzzle.regions,
+    scheduleFx,
+  ]);
+
+  // Dramatic Win Wave: confetti cannon + staggered star bursts on every solution mouse
+  const celebratedWinKeyRef = useRef<string | null>(game.status === 'won' ? enterKey : null);
+  useEffect(() => {
+    if (game.status !== 'won') return;
+    if (celebratedWinKeyRef.current === enterKey) return;
+    celebratedWinKeyRef.current = enterKey;
+
+    haptics.win();
+    scheduleFx(() => {
+      emitFxConfettiCannon();
+    }, 110);
+
+    for (let r = 0; r < n; r++) {
+      const c = puzzle.solution[r];
+      const regColor = palette.regionColors[puzzle.regions[r][c] % palette.regionColors.length];
+      scheduleFx(() => {
+        emitFxFromElement(getCellEl(r, c), 'win', { color: regColor });
+      }, 75 + r * 72);
+    }
+  }, [enterKey, game.status, getCellEl, n, palette.regionColors, puzzle.regions, puzzle.solution, scheduleFx]);
+
+  // Pointer drag-paint + mobile 380ms long-press-to-place-mouse state
   const dragRef = useRef<{
     active: boolean;
     pointerId: number;
     startRow: number;
     startCol: number;
+    startX: number;
+    startY: number;
+    canDragX: boolean;
     target: 'x' | 'empty';
     moved: boolean;
+    longPressTriggered: boolean;
     visited: Map<string, Coord>;
   } | null>(null);
   const [dragPreview, setDragPreview] = useState<{ keys: Set<string>; target: 'x' | 'empty' } | null>(
     null,
   );
+  const [holdingCell, setHoldingCell] = useState<Coord | null>(null);
+  const longPressTimerRef = useRef<number | null>(null);
+  const lastLongPressAtRef = useRef<number>(0);
+  const lastPointerTypeRef = useRef<string>('mouse');
   const lastTapRef = useRef<{ row: number; col: number; time: number } | null>(null);
+
+  // Tactile crosshair + region hover/focus guide
+  const [hoveredCell, setHoveredCell] = useState<{ row: number; col: number; reg: number } | null>(
+    null,
+  );
+
+  // Interactive region tray ping highlight
+  const [pingedRegion, setPingedRegion] = useState<number | null>(null);
+  const [hoveredRegion, setHoveredRegion] = useState<number | null>(null);
+  const regionPingTimerRef = useRef<number | null>(null);
+
+  const cancelLongPress = useCallback(() => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+    setHoldingCell(null);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (longPressTimerRef.current !== null) {
+        window.clearTimeout(longPressTimerRef.current);
+      }
+      if (regionPingTimerRef.current !== null) {
+        window.clearTimeout(regionPingTimerRef.current);
+      }
+    };
+  }, []);
 
   const getMouseForRegion = useCallback(
     (regionIdx: number): MouseCompanion => {
@@ -91,6 +350,20 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
     items.sort((a, b) => Number(b.solved) - Number(a.solved) || a.reg - b.reg);
     return items;
   }, [cells, n, palette.regionColors, puzzle.regions]);
+
+  const handleRegionTrayPing = (reg: number, color: string, el: HTMLElement) => {
+    soundEngine.playButtonTap();
+    haptics.tap();
+    emitFxFromElement(el, 'button', { color, count: 6 });
+    setPingedRegion(reg);
+    if (regionPingTimerRef.current !== null) {
+      window.clearTimeout(regionPingTimerRef.current);
+    }
+    regionPingTimerRef.current = window.setTimeout(() => {
+      setPingedRegion(null);
+      regionPingTimerRef.current = null;
+    }, 1150);
+  };
 
   const commitSingleTap = useCallback(
     (row: number, col: number) => {
@@ -186,10 +459,14 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
     if (game.status !== 'playing') return;
     if (cells[row][col] === 'mouse') return;
 
+    lastPointerTypeRef.current = e.pointerType;
+    cancelLongPress();
+
     const canDragX =
       !isDraftMode && (settings.inputMode === 'double-tap' || settings.activeTool === 'x');
+    const canLongPressMouse = settings.inputMode === 'double-tap';
 
-    if (!canDragX) {
+    if (!canDragX && !canLongPressMouse) {
       commitSingleTap(row, col);
       return;
     }
@@ -204,15 +481,68 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
       pointerId: e.pointerId,
       startRow: row,
       startCol: col,
+      startX: e.clientX,
+      startY: e.clientY,
+      canDragX,
       target,
       moved: false,
+      longPressTriggered: false,
       visited,
     };
+
+    // Mobile & thumb-friendly QoL: hold an unmoved square for 380ms in double-tap mode to place a Mouse
+    if (canLongPressMouse) {
+      setHoldingCell({ row, col });
+      longPressTimerRef.current = window.setTimeout(() => {
+        longPressTimerRef.current = null;
+        setHoldingCell(null);
+        const currentDrag = dragRef.current;
+        if (
+          !currentDrag ||
+          !currentDrag.active ||
+          currentDrag.moved ||
+          currentDrag.startRow !== row ||
+          currentDrag.startCol !== col
+        ) {
+          return;
+        }
+        currentDrag.longPressTriggered = true;
+        currentDrag.active = false;
+        lastLongPressAtRef.current = Date.now();
+        lastTapRef.current = null;
+        haptics.tap();
+
+        if (isDraftMode) {
+          dispatch({
+            type: 'DRAFT_SET_CELL',
+            row,
+            col,
+            value: draft[row][col] === 'mouse' ? 'none' : 'mouse',
+          });
+        } else {
+          dispatch({
+            type: 'PLACE_MOUSE',
+            row,
+            col,
+            autoX: settings.autoX,
+            zenMode: settings.zenMode,
+          });
+        }
+      }, LONG_PRESS_MS);
+    }
   };
 
   const handleBoardPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
     if (!drag || !drag.active || drag.pointerId !== e.pointerId) return;
+
+    const dx = e.clientX - drag.startX;
+    const dy = e.clientY - drag.startY;
+    if (dx * dx + dy * dy > LONG_PRESS_MOVE_TOLERANCE_PX * LONG_PRESS_MOVE_TOLERANCE_PX) {
+      cancelLongPress();
+    }
+
+    if (!drag.canDragX) return;
 
     const el = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
     const cellEl = el?.closest<HTMLElement>('[data-cell-row]');
@@ -227,11 +557,20 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
     if (r !== drag.startRow || c !== drag.startCol) {
       drag.moved = true;
       lastTapRef.current = null;
+      cancelLongPress();
     }
     if (!drag.visited.has(key)) {
       drag.visited.set(key, { row: r, col: c });
       if (drag.moved) {
-        soundEngine.playSwipeTick(drag.visited.size - 1);
+        const step = drag.visited.size - 1;
+        soundEngine.playSwipeTick(step);
+        haptics.swipeTick(step);
+        if (drag.target === 'x') {
+          emitFxFromElement(cellEl, 'mark-x', {
+            color: palette.regionColors[puzzle.regions[r][c] % palette.regionColors.length],
+            count: 3,
+          });
+        }
         setDragPreview({ keys: new Set(drag.visited.keys()), target: drag.target });
       }
     } else if (drag.moved && !dragPreview) {
@@ -240,12 +579,15 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
   };
 
   const finishDrag = () => {
+    cancelLongPress();
     const drag = dragRef.current;
-    if (!drag || !drag.active) return;
+    if (!drag) return;
     dragRef.current = null;
     setDragPreview(null);
 
-    if (drag.moved && drag.visited.size > 1) {
+    if (drag.longPressTriggered || !drag.active) return;
+
+    if (drag.canDragX && drag.moved && drag.visited.size > 1) {
       dispatch({
         type: 'BATCH_SET_X',
         coords: Array.from(drag.visited.values()),
@@ -260,6 +602,13 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
     e.preventDefault();
     if (game.status !== 'playing') return;
     if (cells[row][col] === 'mouse') return;
+    // Prevent Android touch long-press contextmenu from double-firing after our 380ms long-press
+    if (
+      lastPointerTypeRef.current === 'touch' ||
+      Date.now() - lastLongPressAtRef.current < 700
+    ) {
+      return;
+    }
     if (isDraftMode) {
       dispatch({
         type: 'DRAFT_SET_CELL',
@@ -279,6 +628,31 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
   };
 
   const handleKeyDown = (row: number, col: number, e: React.KeyboardEvent) => {
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault();
+      const nr =
+        e.key === 'ArrowUp'
+          ? Math.max(0, row - 1)
+          : e.key === 'ArrowDown'
+            ? Math.min(n - 1, row + 1)
+            : row;
+      const nc =
+        e.key === 'ArrowLeft'
+          ? Math.max(0, col - 1)
+          : e.key === 'ArrowRight'
+            ? Math.min(n - 1, col + 1)
+            : col;
+      const nextEl = getCellEl(nr, nc);
+      nextEl?.focus();
+      return;
+    }
+
+    if (e.key === 'Escape') {
+      setHoveredCell(null);
+      setPingedRegion(null);
+      return;
+    }
+
     if (game.status !== 'playing') return;
     if (e.key === 'x' || e.key === 'X' || e.key === ' ') {
       e.preventDefault();
@@ -328,8 +702,12 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
   (lastSweepCells ?? []).forEach((c, idx) => sweepIndexMap.set(`${c.row},${c.col}`, idx));
   const starterSet = new Set(puzzle.starterCells.map((c) => `${c.row},${c.col}`));
 
+  const activeGuide = game.status === 'playing' ? hoveredCell : null;
+  const activeRegionPing = pingedRegion ?? hoveredRegion;
+
   const tileGap = n >= 9 ? 2.5 : n >= 7 ? 3 : 4;
   const tileRadius = n >= 9 ? 5 : n >= 7 ? 6 : 8;
+  const rowDropStep = n >= 9 ? 32 : n >= 7 ? 38 : 44;
 
   return (
     <div
@@ -339,26 +717,40 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
       onPointerCancel={finishDrag}
       onPointerLeave={finishDrag}
     >
-      {/* Docked top white tab: neutral cream silhouettes during drop-in, vivid color once landed! */}
+      {/* Docked top white tab: interactive region badges that ping their color tiles on hover/tap */}
       <div className="region-tray" aria-label="Color regions progress">
         {regionProgress.map((item, idx) => (
-          <div
+          <button
             key={item.reg}
-            className={`region-tray-slot ${isEntering ? 'region-tray-slot--enter' : ''}`}
+            type="button"
+            className={`region-tray-slot region-tray-slot-btn ${
+              isEntering ? 'region-tray-slot--enter' : ''
+            } ${activeRegionPing === item.reg ? 'region-tray-slot--active' : ''}`}
             style={{ '--slot-delay': `${idx * 26}ms` } as CSSProperties}
+            aria-label={`Region ${item.reg + 1}, ${item.solved ? 'solved' : 'unsolved'}. Tap to highlight region tiles`}
+            title={`Highlight color region ${item.reg + 1}`}
+            onClick={(e) => handleRegionTrayPing(item.reg, item.color, e.currentTarget)}
+            onPointerEnter={(e) => {
+              if (e.pointerType === 'mouse') setHoveredRegion(item.reg);
+            }}
+            onPointerLeave={() => setHoveredRegion(null)}
           >
             <RegionProgressMouse
               color={isEntering && !item.solved ? '#EFE6DD' : item.color}
               solved={item.solved}
               mouse={getMouseForRegion(item.reg)}
             />
-          </div>
+          </button>
         ))}
       </div>
 
       {/* Crisp white rounded board card with soft rounded matte tiles */}
-      <div className="board-card" style={{ backgroundColor: palette.boardBg }}>
+      <div
+        className={`board-card ${isBoardShaking ? 'board-card--shake' : ''}`}
+        style={{ backgroundColor: palette.boardBg }}
+      >
         <div
+          ref={boardGridRef}
           id="mousedoku-board"
           className="board-grid"
           role="grid"
@@ -367,6 +759,12 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
             gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`,
             gridTemplateRows: `repeat(${n}, minmax(0, 1fr))`,
             gap: `${tileGap}px`,
+          }}
+          onPointerLeave={() => setHoveredCell(null)}
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+              setHoveredCell(null);
+            }
           }}
         >
           {puzzle.regions.map((rowRegs, r) =>
@@ -385,6 +783,7 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
               const isHintHighlight = hintHighlightSet.has(key) && !isHintTarget;
               const isJustPlaced =
                 lastPlacedCell?.row === r && lastPlacedCell?.col === c && displayCell === 'mouse';
+              const isRevealedPlacement = isJustPlaced && lastEarnedPoints === 0 && game.combo === 0;
               const isInJustClearedLine =
                 Boolean(lastPlacedCell) &&
                 !isJustPlaced &&
@@ -394,6 +793,18 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
               const sweepIdx = sweepIndexMap.get(key);
               const isSweptX = sweepIdx !== undefined && displayCell === 'x';
               const isStarter = starterSet.has(key);
+              const isHolding = holdingCell?.row === r && holdingCell?.col === c;
+
+              const isHoveredSelf = activeGuide?.row === r && activeGuide?.col === c;
+              const isGuideLine =
+                Boolean(activeGuide) &&
+                !isHoveredSelf &&
+                (activeGuide!.row === r || activeGuide!.col === c);
+              const isGuideRegion =
+                Boolean(activeGuide) && !isHoveredSelf && activeGuide!.reg === reg;
+
+              const isRegionPing = activeRegionPing !== null && activeRegionPing === reg;
+              const isRegionDim = activeRegionPing !== null && activeRegionPing !== reg;
 
               const autoXDelayMs =
                 isAutoX && lastPlacedCell
@@ -405,10 +816,10 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
                     ? sweepIdx * 80
                     : 0;
 
-              // Bottom rows drop in first with column stagger (matching photo-10 raindrop gravity!)
+              // Bottom rows drop in first with lively column stagger (matching photo-1.png raindrop gravity!)
               const dropDelayMs = Math.min(
-                (n - 1 - r) * 28 + ((c * 3 + r) % 4) * 22,
-                320,
+                (n - 1 - r) * rowDropStep + ((c * 3 + r) % 4) * 24,
+                380,
               );
               const winDelayMs = r * 70;
 
@@ -416,11 +827,16 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
                 'board-cell',
                 isEntering ? 'board-cell--raindrop' : '',
                 isDraggedOver ? 'board-cell--dragging' : '',
+                isHolding ? 'board-cell--longpress' : '',
                 isErrorCell ? 'board-cell--error' : '',
                 isConflictCell ? 'board-cell--conflict' : '',
                 isHintTarget ? 'board-cell--hint-target' : '',
                 isHintHighlight ? 'board-cell--hint-highlight' : '',
                 isStarter ? 'board-cell--starter' : '',
+                isGuideLine ? 'board-cell--guide-line' : '',
+                isGuideRegion ? 'board-cell--guide-region' : '',
+                isRegionPing ? 'board-cell--region-ping' : '',
+                isRegionDim ? 'board-cell--region-dim' : '',
               ]
                 .filter(Boolean)
                 .join(' ');
@@ -450,6 +866,16 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
                   }`}
                   style={cellStyle}
                   onPointerDown={(e) => handlePointerDown(r, c, e)}
+                  onPointerEnter={(e) => {
+                    if (e.pointerType === 'mouse' && game.status === 'playing') {
+                      setHoveredCell({ row: r, col: c, reg });
+                    }
+                  }}
+                  onFocus={() => {
+                    if (game.status === 'playing') {
+                      setHoveredCell({ row: r, col: c, reg });
+                    }
+                  }}
                   onContextMenu={(e) => handleContextMenu(r, c, e)}
                   onKeyDown={(e) => handleKeyDown(r, c, e)}
                 >
@@ -471,6 +897,24 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
                       key={`sweep-glow-${eventSeq}`}
                       className="tile-sweep-glow"
                       style={{ animationDelay: `${autoXDelayMs}ms` }}
+                      aria-hidden="true"
+                    />
+                  )}
+
+                  {isHintTarget && <span className="tile-hint-beacon" aria-hidden="true" />}
+
+                  {isConflictCell && (
+                    <span
+                      key={`conflict-${errorId ?? 0}`}
+                      className="tile-conflict-beacon"
+                      aria-hidden="true"
+                    />
+                  )}
+
+                  {isRevealedPlacement && (
+                    <span
+                      key={`reveal-beam-${eventSeq}`}
+                      className="tile-reveal-beam"
                       aria-hidden="true"
                     />
                   )}

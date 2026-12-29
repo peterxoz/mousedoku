@@ -24,6 +24,8 @@ export interface MouseCompanion {
   cheekColor: string;
   accentColor: string;
   accessory: MouseAccessory;
+  /** CSS filter applied to the 3D Pixar plush mouse sprites to shift coat color naturally */
+  spriteFilter: string;
   unlockLabel: string;
   unlockCheck: (stats: UnlockStatsView) => boolean;
 }
@@ -50,6 +52,7 @@ export const MOUSE_COMPANIONS: MouseCompanion[] = [
     cheekColor: '#F6B4B8',
     accentColor: '#F4B942',
     accessory: 'none',
+    spriteFilter: 'none',
     unlockLabel: 'Unlocked from the start',
     unlockCheck: () => true,
   },
@@ -65,6 +68,7 @@ export const MOUSE_COMPANIONS: MouseCompanion[] = [
     cheekColor: '#F4A98E',
     accentColor: '#F6C84C',
     accessory: 'cheese-crumb',
+    spriteFilter: 'sepia(0.58) saturate(1.75) hue-rotate(-4deg) brightness(1.08) contrast(1.02)',
     unlockLabel: 'Solve 3 puzzles',
     unlockCheck: (s) => s.totalSolved >= 3,
   },
@@ -80,6 +84,7 @@ export const MOUSE_COMPANIONS: MouseCompanion[] = [
     cheekColor: '#F8BCC4',
     accentColor: '#E06D53',
     accessory: 'bow',
+    spriteFilter: 'brightness(1.22) contrast(0.88) saturate(0.82)',
     unlockLabel: 'Reach Campaign Level 10',
     unlockCheck: (s) => s.highestCampaignLevel >= 10,
   },
@@ -95,6 +100,7 @@ export const MOUSE_COMPANIONS: MouseCompanion[] = [
     cheekColor: '#EDAC98',
     accentColor: '#FFFFFF',
     accessory: 'chef-hat',
+    spriteFilter: 'sepia(0.48) saturate(1.38) hue-rotate(-12deg) brightness(1.01) contrast(1.03)',
     unlockLabel: 'Earn 3 flawless solves',
     unlockCheck: (s) => s.flawlessSolved >= 3,
   },
@@ -110,6 +116,7 @@ export const MOUSE_COMPANIONS: MouseCompanion[] = [
     cheekColor: '#F1B4B2',
     accentColor: '#6EA86B',
     accessory: 'leaf',
+    spriteFilter: 'sepia(0.24) saturate(0.92) hue-rotate(18deg) brightness(1.05)',
     unlockLabel: 'Complete your first Daily Challenge',
     unlockCheck: (s) => s.dailyCompletedCount >= 1,
   },
@@ -125,6 +132,7 @@ export const MOUSE_COMPANIONS: MouseCompanion[] = [
     cheekColor: '#EAB4BD',
     accentColor: '#5B4636',
     accessory: 'glasses',
+    spriteFilter: 'saturate(0.72) contrast(1.08) brightness(0.95)',
     unlockLabel: 'Solve 5 Medium puzzles',
     unlockCheck: (s) => s.solvedByDifficulty.medium >= 5,
   },
@@ -140,6 +148,7 @@ export const MOUSE_COMPANIONS: MouseCompanion[] = [
     cheekColor: '#E5A38C',
     accentColor: '#C95B48',
     accessory: 'scarf',
+    spriteFilter: 'sepia(0.68) saturate(1.65) hue-rotate(-20deg) brightness(0.91) contrast(1.06)',
     unlockLabel: 'Reach Campaign Level 25',
     unlockCheck: (s) => s.highestCampaignLevel >= 25,
   },
@@ -155,6 +164,7 @@ export const MOUSE_COMPANIONS: MouseCompanion[] = [
     cheekColor: '#F5B5B0',
     accentColor: '#4A7C7E',
     accessory: 'beret',
+    spriteFilter: 'sepia(0.22) brightness(1.16) contrast(0.91) saturate(0.95)',
     unlockLabel: 'Reach a 3-day Daily Streak',
     unlockCheck: (s) => s.bestDailyStreak >= 3,
   },
@@ -170,6 +180,7 @@ export const MOUSE_COMPANIONS: MouseCompanion[] = [
     cheekColor: '#EEB0A6',
     accentColor: '#F2C14E',
     accessory: 'flower',
+    spriteFilter: 'sepia(0.42) saturate(1.12) hue-rotate(12deg) brightness(1.02)',
     unlockLabel: 'Solve 5 Hard puzzles',
     unlockCheck: (s) => s.solvedByDifficulty.hard >= 5,
   },
@@ -185,6 +196,7 @@ export const MOUSE_COMPANIONS: MouseCompanion[] = [
     cheekColor: '#EDA988',
     accentColor: '#3E826C',
     accessory: 'bandana',
+    spriteFilter: 'sepia(0.62) saturate(1.62) hue-rotate(-10deg) brightness(1.04) contrast(1.05)',
     unlockLabel: 'Reach Campaign Level 50',
     unlockCheck: (s) => s.highestCampaignLevel >= 50,
   },
@@ -200,6 +212,7 @@ export const MOUSE_COMPANIONS: MouseCompanion[] = [
     cheekColor: '#D9999B',
     accentColor: '#F7C948',
     accessory: 'star-pin',
+    spriteFilter: 'brightness(0.76) contrast(1.22) saturate(0.88)',
     unlockLabel: 'Solve an Impossible puzzle',
     unlockCheck: (s) => s.solvedByDifficulty.impossible >= 1,
   },
@@ -215,6 +228,7 @@ export const MOUSE_COMPANIONS: MouseCompanion[] = [
     cheekColor: '#F3B2B6',
     accentColor: '#F4B942',
     accessory: 'crown',
+    spriteFilter: 'brightness(1.12) contrast(0.96) saturate(1.08) hue-rotate(-14deg)',
     unlockLabel: 'Solve 25 puzzles or reach a 7-day streak',
     unlockCheck: (s) => s.totalSolved >= 25 || s.bestDailyStreak >= 7,
   },

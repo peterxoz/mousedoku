@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { soundEngine } from '../audio/soundEngine';
 import { THEME_LIST } from '../data/palettes';
 import type { UserSettings } from '../state/storage';
+import { ChevronRightIcon, SaveDiskIcon, ShareArrowIcon } from './CheeseIcons';
 
 interface SettingsModalProps {
   context: 'home' | 'game';
@@ -34,7 +36,7 @@ function AudioToggleTile({
       type="button"
       className={`audio-tile ${active ? 'audio-tile--on' : ''}`}
       onClick={() => {
-        soundEngine.playButtonTap();
+        soundEngine.playToggle(!active);
         onToggle();
       }}
       aria-label={`${label}: ${active ? 'ON' : 'OFF'}`}
@@ -50,6 +52,13 @@ function AudioToggleTile({
   );
 }
 
+/**
+ * Clean 1:1 Meowdoku Settings sheet:
+ * - In-Game (photo-7.png): 4 audio/haptics tiles, Pattern Mode, How to Play, glowing orange Restart,
+ *   plus a quiet expandable "More Options" row for themes & preferences so the sheet never feels crowded.
+ * - Home (photo-3.png): 4 audio/haptics tiles, Save your progress, Share with Friends, How to Play,
+ *   and a quiet expandable "Display & Controls" section.
+ */
 export function SettingsModal({
   context,
   settings,
@@ -60,6 +69,8 @@ export function SettingsModal({
   onShareFriends,
   onClose,
 }: SettingsModalProps) {
+  const [showMore, setShowMore] = useState(false);
+
   return (
     <div
       className="modal-backdrop"
@@ -69,7 +80,6 @@ export function SettingsModal({
       onClick={onClose}
     >
       <div className="modal-card modal-card--sheet" onClick={(e) => e.stopPropagation()}>
-        {/* Warm cream header band matching photo-3.png & photo-7.png */}
         <div className="sheet-header">
           <h2 id="settings-title" className="sheet-title">
             Settings
@@ -80,12 +90,14 @@ export function SettingsModal({
             onClick={onClose}
             aria-label="Close settings"
           >
-            ✕
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+              <path d="M4 4l8 8M12 4l-8 8" />
+            </svg>
           </button>
         </div>
 
         <div className="sheet-body">
-          {/* 4 Square Icon Toggle Cards: Music, SFX, Squeaks, Haptics */}
+          {/* 4 Square Audio/Haptics Cards (photo-3.png & photo-7.png) */}
           <div className="audio-tile-grid">
             <AudioToggleTile
               id="toggle-music"
@@ -147,7 +159,7 @@ export function SettingsModal({
             />
           </div>
 
-          {/* Prominent Pattern Mode card matching photo-7.png */}
+          {/* Pattern Mode card (photo-7.png) */}
           <div className="settings-group-card">
             <div className="settings-group-row">
               <span className="setting-label">Pattern Mode</span>
@@ -158,7 +170,7 @@ export function SettingsModal({
                   settings.showPatterns ? 'mini-pill-switch--on' : ''
                 }`}
                 onClick={() => {
-                  soundEngine.playButtonTap();
+                  soundEngine.playToggle(!settings.showPatterns);
                   updateSettings({ showPatterns: !settings.showPatterns });
                 }}
                 aria-pressed={settings.showPatterns}
@@ -183,10 +195,14 @@ export function SettingsModal({
                 }}
               >
                 <span className="settings-link-left">
-                  <span aria-hidden="true">💾</span>
+                  <span className="settings-link-icon" aria-hidden="true">
+                    <SaveDiskIcon size={18} />
+                  </span>
                   <span>Save your progress</span>
                 </span>
-                <span className="chevron-circle">›</span>
+                <span className="chevron-circle">
+                  <ChevronRightIcon size={14} />
+                </span>
               </button>
               <button
                 id="btn-settings-share"
@@ -198,121 +214,139 @@ export function SettingsModal({
                 }}
               >
                 <span className="settings-link-left">
-                  <span aria-hidden="true">📤</span>
+                  <span className="settings-link-icon" aria-hidden="true">
+                    <ShareArrowIcon size={18} />
+                  </span>
                   <span>Share with Friends</span>
                 </span>
-                <span className="chevron-circle">›</span>
+                <span className="chevron-circle">
+                  <ChevronRightIcon size={14} />
+                </span>
               </button>
             </div>
           )}
 
-          {/* Color Theme Swatches */}
-          <div>
-            <div className="setting-label" style={{ marginBottom: 6 }}>
-              Color Theme
-            </div>
-            <div className="theme-grid">
-              {THEME_LIST.map((t) => (
-                <button
-                  key={t.id}
-                  id={`theme-${t.id}`}
-                  type="button"
-                  className={`theme-chip ${settings.theme === t.id ? 'theme-chip--active' : ''}`}
-                  onClick={() => {
-                    soundEngine.playButtonTap();
-                    updateSettings({ theme: t.id });
-                  }}
-                >
-                  <strong style={{ fontSize: '0.84rem', fontWeight: 600 }}>{t.name}</strong>
-                  <div className="theme-swatches">
-                    {t.regionColors.slice(0, 6).map((hex, i) => (
-                      <span key={i} className="theme-swatch" style={{ backgroundColor: hex }} />
-                    ))}
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
+          {/* Clean collapsible Themes & Gameplay preferences so sheet stays sleek & uncluttered */}
+          <button
+            id="btn-settings-more"
+            type="button"
+            className="settings-more-toggle"
+            onClick={() => {
+              soundEngine.playButtonTap();
+              setShowMore((v) => !v);
+            }}
+            aria-expanded={showMore}
+          >
+            <span>Themes &amp; Controls</span>
+            <span className={`settings-more-chevron ${showMore ? 'settings-more-chevron--open' : ''}`}>
+              <ChevronRightIcon size={14} />
+            </span>
+          </button>
 
-          {/* Compact Gameplay Toggles */}
-          <div className="settings-group-card">
-            <div className="settings-group-row">
-              <div>
-                <div className="setting-label">Controls</div>
-                <div className="setting-sub">
-                  {settings.inputMode === 'double-tap'
-                    ? 'Tap = X, Double-tap = Mouse'
-                    : 'Use the bottom toggle to pick X or Mouse'}
+          {showMore && (
+            <div className="settings-more-panel">
+              <div className="theme-grid">
+                {THEME_LIST.map((t) => (
+                  <button
+                    key={t.id}
+                    id={`theme-${t.id}`}
+                    type="button"
+                    className={`theme-chip ${settings.theme === t.id ? 'theme-chip--active' : ''}`}
+                    onClick={() => {
+                      soundEngine.playButtonTap();
+                      updateSettings({ theme: t.id });
+                    }}
+                  >
+                    <strong style={{ fontSize: '0.84rem', fontWeight: 600 }}>{t.name}</strong>
+                    <div className="theme-swatches">
+                      {t.regionColors.slice(0, 6).map((hex, i) => (
+                        <span key={i} className="theme-swatch" style={{ backgroundColor: hex }} />
+                      ))}
+                    </div>
+                  </button>
+                ))}
+              </div>
+
+              <div className="settings-group-card">
+                <div className="settings-group-row">
+                  <div>
+                    <div className="setting-label">Controls</div>
+                    <div className="setting-sub">
+                      {settings.inputMode === 'double-tap'
+                        ? 'Tap = X, Double-tap = Mouse'
+                        : 'Use X / Mouse toggle'}
+                    </div>
+                  </div>
+                  <button
+                    id="toggle-input-mode"
+                    type="button"
+                    className="btn btn--sm"
+                    onClick={() => {
+                      const next =
+                        settings.inputMode === 'double-tap' ? 'mode-toggle' : 'double-tap';
+                      soundEngine.playToggle(next === 'mode-toggle');
+                      updateSettings({ inputMode: next });
+                    }}
+                  >
+                    {settings.inputMode === 'double-tap' ? 'Double-Tap' : 'Toggle'}
+                  </button>
+                </div>
+
+                <div className="settings-group-row">
+                  <div>
+                    <div className="setting-label">Auto-X</div>
+                    <div className="setting-sub">Cross out blocked squares automatically</div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={settings.autoX}
+                    className={`switch ${settings.autoX ? 'switch--on' : ''}`}
+                    onClick={() => {
+                      soundEngine.playToggle(!settings.autoX);
+                      updateSettings({ autoX: !settings.autoX });
+                    }}
+                  />
+                </div>
+
+                <div className="settings-group-row">
+                  <div>
+                    <div className="setting-label">Zen Mode</div>
+                    <div className="setting-sub">Unlimited cheese wedges</div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={settings.zenMode}
+                    className={`switch ${settings.zenMode ? 'switch--on' : ''}`}
+                    onClick={() => {
+                      soundEngine.playToggle(!settings.zenMode);
+                      updateSettings({ zenMode: !settings.zenMode });
+                    }}
+                  />
+                </div>
+
+                <div className="settings-group-row">
+                  <div>
+                    <div className="setting-label">Show Clock</div>
+                    <div className="setting-sub">Display timer on normal boards</div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={settings.showTimer}
+                    className={`switch ${settings.showTimer ? 'switch--on' : ''}`}
+                    onClick={() => {
+                      soundEngine.playToggle(!settings.showTimer);
+                      updateSettings({ showTimer: !settings.showTimer });
+                    }}
+                  />
                 </div>
               </div>
-              <button
-                id="toggle-input-mode"
-                type="button"
-                className="btn btn--sm"
-                onClick={() => {
-                  soundEngine.playButtonTap();
-                  updateSettings({
-                    inputMode: settings.inputMode === 'double-tap' ? 'mode-toggle' : 'double-tap',
-                  });
-                }}
-              >
-                {settings.inputMode === 'double-tap' ? 'Double-Tap' : 'Toggle'}
-              </button>
             </div>
+          )}
 
-            <div className="settings-group-row">
-              <div>
-                <div className="setting-label">Auto-X</div>
-                <div className="setting-sub">Cross out blocked squares automatically</div>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={settings.autoX}
-                className={`switch ${settings.autoX ? 'switch--on' : ''}`}
-                onClick={() => {
-                  soundEngine.playButtonTap();
-                  updateSettings({ autoX: !settings.autoX });
-                }}
-              />
-            </div>
-
-            <div className="settings-group-row">
-              <div>
-                <div className="setting-label">Zen Mode</div>
-                <div className="setting-sub">Unlimited cheese wedges while solving</div>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={settings.zenMode}
-                className={`switch ${settings.zenMode ? 'switch--on' : ''}`}
-                onClick={() => {
-                  soundEngine.playButtonTap();
-                  updateSettings({ zenMode: !settings.zenMode });
-                }}
-              />
-            </div>
-
-            <div className="settings-group-row">
-              <div>
-                <div className="setting-label">Show Clock</div>
-                <div className="setting-sub">Show elapsed timer on normal boards</div>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={settings.showTimer}
-                className={`switch ${settings.showTimer ? 'switch--on' : ''}`}
-                onClick={() => {
-                  soundEngine.playButtonTap();
-                  updateSettings({ showTimer: !settings.showTimer });
-                }}
-              />
-            </div>
-          </div>
-
-          {/* Bottom Pill Actions matching photo-3.png & photo-7.png */}
+          {/* Primary Pill Actions matching photo-3.png & photo-7.png */}
           <div className="settings-cta-stack">
             <button
               type="button"
@@ -337,12 +371,13 @@ export function SettingsModal({
                   onClose();
                 }}
               >
-                Restart
+                <span className="hero-pill-gloss" aria-hidden="true" />
+                <span>Restart</span>
               </button>
             )}
           </div>
 
-          <div className="settings-version">Version 2.0.0 · Ad-Free</div>
+          <div className="settings-version">Version 3.0.0 · Ad-Free</div>
         </div>
       </div>
     </div>

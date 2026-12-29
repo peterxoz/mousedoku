@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
+import { soundEngine } from '../audio/soundEngine';
 import { getPremadeMeta, PREMADE_COUNT } from '../data/campaign';
 import type { CampaignRecord } from '../state/storage';
+import { StarIcon } from './CheeseIcons';
 
 interface CampaignViewProps {
   highestCompleted: number;
@@ -18,11 +20,11 @@ interface Chapter {
 }
 
 const PREMADE_CHAPTERS: Chapter[] = [
-  { id: 'ch1', label: '1–50 · Easy', start: 1, end: 50, subtitle: '4×4 Tutorial → 6×6 Warmup' },
-  { id: 'ch2', label: '51–115 · Medium', start: 51, end: 115, subtitle: '6×6 & 7×7 Locked-Line Logic' },
-  { id: 'ch3', label: '116–185 · Hard', start: 116, end: 185, subtitle: '8×8 & 9×9 Region Subsets' },
-  { id: 'ch4', label: '186–250 · Impossible', start: 186, end: 250, subtitle: '9×9 & 10×10 Pure Deduction' },
-  { id: 'endless', label: '251+ · Endless', start: 251, end: 300, subtitle: 'Unlimited Non-Repeating Levels' },
+  { id: 'ch1', label: '1–50 · Easy', start: 1, end: 50, subtitle: '4×4 → 6×6 Warmup' },
+  { id: 'ch2', label: '51–115 · Medium', start: 51, end: 115, subtitle: '6×6 & 7×7 Logic' },
+  { id: 'ch3', label: '116–185 · Hard', start: 116, end: 185, subtitle: '8×8 & 9×9 Subsets' },
+  { id: 'ch4', label: '186–250 · Impossible', start: 186, end: 250, subtitle: '9×9 & 10×10 Pure Logic' },
+  { id: 'endless', label: '251+ · Endless', start: 251, end: 300, subtitle: 'Unlimited Non-Repeating' },
 ];
 
 export function CampaignView({
@@ -62,19 +64,21 @@ export function CampaignView({
     <section className="panel-card" aria-label="Campaign levels">
       <div className="panel-header">
         <div>
-          <h2 className="panel-title">Campaign Journey</h2>
+          <h2 className="panel-title">All Levels</h2>
           <p className="panel-desc">
-            {premadeDoneCount} / {PREMADE_COUNT} premade levels cleared · Unlimited levels continue
-            forever after 250.
+            {premadeDoneCount} / {PREMADE_COUNT} premade cleared · Endless after 250
           </p>
         </div>
         <button
           id="btn-play-next-campaign"
           type="button"
           className="btn btn--primary btn--sm"
-          onClick={() => onSelectLevel(nextLevel)}
+          onClick={() => {
+            soundEngine.playButtonTap();
+            onSelectLevel(nextLevel);
+          }}
         >
-          Play Level {nextLevel}
+          Level {nextLevel}
         </button>
       </div>
 
@@ -86,38 +90,47 @@ export function CampaignView({
             role="tab"
             aria-selected={activeChapterId === ch.id}
             className={`chapter-tab ${activeChapterId === ch.id ? 'chapter-tab--active' : ''}`}
-            onClick={() => setActiveChapterId(ch.id)}
+            onClick={() => {
+              soundEngine.playButtonTap();
+              setActiveChapterId(ch.id);
+            }}
           >
             {ch.label}
           </button>
         ))}
       </div>
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-        <span className="setting-sub">{activeChapter.subtitle}</span>
-        {activeChapterId === 'endless' && (
-          <div style={{ display: 'flex', gap: 6 }}>
+      {activeChapterId === 'endless' && (
+        <div className="campaign-subbar">
+          <span className="setting-sub">{activeChapter.subtitle}</span>
+          <div className="campaign-pager">
             <button
               type="button"
               className="btn btn--sm"
               disabled={endlessPage === 0}
-              onClick={() => setEndlessPage((p) => Math.max(0, p - 1))}
+              onClick={() => {
+                soundEngine.playButtonTap();
+                setEndlessPage((p) => Math.max(0, p - 1));
+              }}
             >
               Prev 25
             </button>
             <button
               type="button"
               className="btn btn--sm"
-              onClick={() => setEndlessPage((p) => p + 1)}
+              onClick={() => {
+                soundEngine.playButtonTap();
+                setEndlessPage((p) => p + 1);
+              }}
             >
               Next 25
             </button>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       <div className="level-grid">
-        {levelNumbers.map((num) => {
+        {levelNumbers.map((num, idx) => {
           const rec = completedCampaign[num];
           const meta = getPremadeMeta(num);
           const isCurrent = num === currentLevelNumber || num === nextLevel;
@@ -127,15 +140,29 @@ export function CampaignView({
               key={num}
               id={`campaign-level-${num}`}
               type="button"
-              className={`level-tile ${rec ? 'level-tile--done' : ''} ${
+              className={`level-tile level-tile--stagger ${rec ? 'level-tile--done' : ''} ${
                 !rec && isCurrent ? 'level-tile--current' : ''
               }`}
-              onClick={() => onSelectLevel(num)}
+              style={{ '--tile-delay': `${Math.min(idx * 10, 220)}ms` } as React.CSSProperties}
+              onClick={() => {
+                soundEngine.playButtonTap();
+                onSelectLevel(num);
+              }}
               title={meta?.title ? `Level ${num}: ${meta.title}` : `Play Level ${num}`}
             >
               <span className="level-tile-num">{num}</span>
               <span className="level-tile-meta">
-                {rec ? (rec.flawless ? '★ Pure' : '✓ Done') : sizeLabel}
+                {rec ? (
+                  rec.flawless ? (
+                    <span className="level-tile-badge level-tile-badge--pure">
+                      <StarIcon size={10} /> Pure
+                    </span>
+                  ) : (
+                    <span className="level-tile-badge level-tile-badge--done">Done</span>
+                  )
+                ) : (
+                  sizeLabel
+                )}
               </span>
             </button>
           );

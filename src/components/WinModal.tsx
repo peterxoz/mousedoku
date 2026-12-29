@@ -1,16 +1,42 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties, type MouseEvent } from 'react';
 import { soundEngine } from '../audio/soundEngine';
 import type { MouseCompanion } from '../data/mice';
 import { DIFFICULTY_META } from '../engine/types';
 import type { GameState } from '../state/gameReducer';
 import { buildDailyShareText } from '../state/storage';
-import { CheeseWedgeIcon, TrophyIcon } from './CheeseIcons';
+import { emitFxConfettiCannon, emitFxFromElement } from '../utils/haptics';
+import {
+  CheeseWedgeIcon,
+  ShareArrowIcon,
+  SparkleIcon,
+  StarIcon,
+  TrophyIcon,
+} from './CheeseIcons';
 import { MouseSvg } from './MouseSvg';
 
 function formatTime(sec: number): string {
   const m = Math.floor(sec / 60);
   const s = sec % 60;
   return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+function CloseSvg() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <line x1="18" y1="6" x2="6" y2="18" />
+      <line x1="6" y1="6" x2="18" y2="18" />
+    </svg>
+  );
 }
 
 export function WinModal({
@@ -29,9 +55,20 @@ export function WinModal({
   const flawless = game.mistakes === 0 && game.hintsUsed === 0;
   const isDaily = Boolean(game.puzzle.dailyDate);
   const isCampaign = game.puzzle.levelNumber !== undefined;
+  const ratingStars = flawless ? 3 : game.mistakes <= 1 ? 2 : 1;
   const starsEarned =
-    (game.goldenChallenge ? 3 : game.puzzle.difficulty === 'impossible' ? 3 : game.puzzle.difficulty === 'hard' ? 2 : 1) +
-    (flawless ? 1 : 0);
+    (game.goldenChallenge
+      ? 3
+      : game.puzzle.difficulty === 'impossible'
+        ? 3
+        : game.puzzle.difficulty === 'hard'
+          ? 2
+          : 1) + (flawless ? 1 : 0);
+
+  // Fire dramatic dual confetti cannon once on victory modal mount
+  useEffect(() => {
+    emitFxConfettiCannon();
+  }, []);
 
   // Smooth animated score count-up from 0 -> final score
   useEffect(() => {
@@ -39,7 +76,7 @@ export function WinModal({
     if (target <= 0) return;
     let raf = 0;
     const start = performance.now();
-    const duration = 560;
+    const duration = 640;
     const step = (now: number) => {
       const t = Math.min(1, (now - start) / duration);
       const eased = 1 - Math.pow(1 - t, 3);
@@ -50,8 +87,10 @@ export function WinModal({
     return () => cancelAnimationFrame(raf);
   }, [game.score]);
 
-  const handleCopyDaily = async () => {
+  const handleCopyDaily = async (e: MouseEvent<HTMLButtonElement>) => {
     if (!game.puzzle.dailyDate) return;
+    soundEngine.playButtonTap();
+    emitFxFromElement(e.currentTarget, 'button');
     const text = buildDailyShareText(game.puzzle.dailyDate, {
       timeSec: game.elapsedSec,
       livesLeft: game.lives,
@@ -70,6 +109,12 @@ export function WinModal({
     }
   };
 
+  const handleNext = (e: MouseEvent<HTMLButtonElement>) => {
+    soundEngine.playButtonTap();
+    emitFxFromElement(e.currentTarget, 'button');
+    onNext();
+  };
+
   return (
     <>
       <div className="confetti-layer" aria-hidden="true">
@@ -79,16 +124,23 @@ export function WinModal({
             className={`confetti-piece ${i % 3 === 0 ? 'confetti-piece--circle' : ''}`}
             style={{
               left: `${(i * 3.3 + 2) % 98}%`,
-              backgroundColor: ['#F4961C', '#8DA4F1', '#84CE79', '#FCAEC6', '#F0D46E', '#6DC4EF'][i % 6],
+              backgroundColor: [
+                '#F4961C',
+                '#8DA4F1',
+                '#84CE79',
+                '#FCAEC6',
+                '#F0D46E',
+                '#6DC4EF',
+              ][i % 6],
               animationDelay: `${(i % 7) * 0.07}s`,
             }}
           />
         ))}
       </div>
       <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="win-title">
-        <div className="modal-card modal-card--sheet">
+        <div className="modal-card modal-card--sheet win-modal-card">
           <div className="sheet-header">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div className="win-header-left">
               <TrophyIcon size={24} />
               <h2 id="win-title" className="sheet-title">
                 {game.goldenChallenge
@@ -98,13 +150,48 @@ export function WinModal({
                     : 'Level Complete!'}
               </h2>
             </div>
-            <button type="button" className="sheet-close-btn" onClick={onClose} aria-label="Close">
-              ✕
+            <button
+              type="button"
+              className="sheet-close-btn"
+              onClick={() => {
+                soundEngine.playButtonTap();
+                onClose();
+              }}
+              aria-label="Close"
+            >
+              <CloseSvg />
             </button>
           </div>
 
           <div className="sheet-body">
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            {/* Staggered 3-Star Rating Reveal */}
+            <div
+              className="win-stars-stage"
+              aria-label={`${ratingStars} out of 3 stars earned`}
+            >
+              {[1, 2, 3].map((slot) => {
+                const earned = slot <= ratingStars;
+                const isCenter = slot === 2;
+                return (
+                  <span
+                    key={slot}
+                    className={`win-star-slot ${isCenter ? 'win-star-slot--center' : ''} ${
+                      earned ? 'win-star-slot--earned' : 'win-star-slot--empty'
+                    }`}
+                    style={
+                      {
+                        '--star-delay': `${slot * 140}ms`,
+                      } as CSSProperties
+                    }
+                    aria-hidden="true"
+                  >
+                    <StarIcon size={isCenter ? 44 : 36} />
+                  </span>
+                );
+              })}
+            </div>
+
+            <div className="win-summary-row">
               <p className="panel-desc" style={{ margin: 0 }}>
                 {isCampaign
                   ? `Level ${game.puzzle.levelNumber} is done.`
@@ -112,7 +199,10 @@ export function WinModal({
                     ? `You finished the ${game.puzzle.dailyDate} daily board.`
                     : `Finished a ${DIFFICULTY_META[game.puzzle.difficulty].label} ${game.puzzle.size}×${game.puzzle.size} board.`}
               </p>
-              <span className="league-star-pill">+{starsEarned} ★</span>
+              <span className="league-star-pill">
+                <span>+{starsEarned}</span>
+                <StarIcon size={13} />
+              </span>
             </div>
 
             <div className="stat-grid">
@@ -121,13 +211,13 @@ export function WinModal({
                 <span className="stat-label">Time</span>
               </div>
               <div className="stat-tile">
-                <span className="stat-value" style={{ color: '#e3951d' }}>
+                <span className="stat-value win-score-value">
                   {displayScore.toLocaleString()}
                 </span>
                 <span className="stat-label">Score</span>
               </div>
               <div className="stat-tile">
-                <span className="stat-value" style={{ display: 'flex', gap: 2 }}>
+                <span className="stat-value win-cheese-row">
                   {Array.from({ length: game.maxLives }, (_, i) => (
                     <CheeseWedgeIcon key={i} filled={i < game.lives} size={22} />
                   ))}
@@ -135,7 +225,16 @@ export function WinModal({
                 <span className="stat-label">Cheese Left</span>
               </div>
               <div className="stat-tile">
-                <span className="stat-value">{flawless ? 'Golden ★' : `${game.hintsUsed} hints`}</span>
+                <span className="stat-value win-flawless-value">
+                  {flawless ? (
+                    <>
+                      <span>Golden</span>
+                      <StarIcon size={16} />
+                    </>
+                  ) : (
+                    `${game.hintsUsed} hints`
+                  )}
+                </span>
                 <span className="stat-label">
                   {flawless ? 'No mistakes or hints' : 'Helpers used'}
                 </span>
@@ -143,63 +242,56 @@ export function WinModal({
             </div>
 
             {newlyUnlockedMice.length > 0 && (
-              <div
-                style={{
-                  padding: 12,
-                  borderRadius: 14,
-                  background: 'var(--accent-soft)',
-                  border: '1.5px solid var(--accent)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 12,
-                }}
-              >
-                <div style={{ width: 52, height: 52, flexShrink: 0 }}>
+              <div className="win-unlock-banner">
+                <div className="win-unlock-avatar">
                   <MouseSvg mouse={newlyUnlockedMice[0]} celebrate />
                 </div>
                 <div>
-                  <div className="setting-label">
-                    Unlocked {newlyUnlockedMice.map((m) => m.name).join(', ')}
+                  <div className="setting-label win-unlock-title">
+                    <SparkleIcon size={15} />
+                    <span>Unlocked {newlyUnlockedMice.map((m) => m.name).join(', ')}</span>
                   </div>
                   <div className="setting-sub">Open your Profile or Burrow to switch mice.</div>
                 </div>
               </div>
             )}
 
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-              {isDaily && (
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => {
-                    soundEngine.playButtonTap();
-                    void handleCopyDaily();
-                  }}
-                >
-                  {copied ? 'Copied!' : 'Copy Result'}
-                </button>
-              )}
-              <button
-                type="button"
-                className="btn"
-                onClick={() => {
-                  soundEngine.playButtonTap();
-                  onClose();
-                }}
-              >
-                View Board
-              </button>
+            <div className="win-actions-stack">
               <button
                 id="btn-win-next"
                 type="button"
-                className="btn btn--primary"
-                onClick={() => {
-                  soundEngine.playButtonTap();
-                  onNext();
-                }}
+                className="hero-pill-btn hero-pill-btn--orange hero-pill-btn--compact win-next-cta-pulse"
+                onClick={handleNext}
               >
-                {isCampaign ? `Level ${(game.puzzle.levelNumber ?? 1) + 1}` : 'Next Board'}
+                <span className="hero-pill-gloss" aria-hidden="true" />
+                <span className="hero-pill-sheen" aria-hidden="true" />
+                <span>
+                  {isCampaign ? `Level ${(game.puzzle.levelNumber ?? 1) + 1}` : 'Next Board'}
+                </span>
               </button>
+
+              <div className="win-secondary-actions">
+                {isDaily && (
+                  <button
+                    type="button"
+                    className="btn btn--sm"
+                    onClick={(e) => void handleCopyDaily(e)}
+                  >
+                    <ShareArrowIcon size={14} />
+                    <span>{copied ? 'Copied!' : 'Copy Result'}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn btn--sm"
+                  onClick={() => {
+                    soundEngine.playButtonTap();
+                    onClose();
+                  }}
+                >
+                  View Board
+                </button>
+              </div>
             </div>
           </div>
         </div>

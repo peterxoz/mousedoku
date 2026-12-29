@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type MouseEvent } from 'react';
 import { soundEngine } from '../audio/soundEngine';
 import {
   getCountryByCode,
@@ -6,12 +6,24 @@ import {
   LEAGUE_TIERS,
   type AvatarId,
   type FrameId,
-  type LeagueTier,
 } from '../data/profileData';
 import type { PlayerProfile, PlayerStats } from '../state/storage';
-import { CheeseWedgeIcon } from './CheeseIcons';
+import { emitFxFromElement } from '../utils/haptics';
+import {
+  CheeseWedgeIcon,
+  ChevronRightIcon,
+  ClockIcon,
+  LockIcon,
+  MouseFaceIcon,
+  StarIcon,
+} from './CheeseIcons';
 import { BackArrowIcon } from './PlayView';
-import { FramedAvatar, GiftBoxSvg } from './ProfileAvatars';
+import {
+  FramedAvatar,
+  GiftBoxSvg,
+  LeagueFigurineArt,
+  ProfileAvatarSvg,
+} from './ProfileAvatars';
 
 interface LeagueViewProps {
   profile: PlayerProfile;
@@ -50,6 +62,24 @@ const RIVAL_POOL: Array<{
   { id: 'r9', name: 'OliveWhisker', avatarId: 'chick', frameId: 'gold-crown', countryCode: 'ES', baseOffset: 1 },
 ];
 
+const MINI_INFO_BOARD: Array<{ fill: string; kind: 'x' | 'mouse' }> = [
+  { fill: '#B55B98', kind: 'mouse' },
+  { fill: '#F0CA52', kind: 'x' },
+  { fill: '#B55B98', kind: 'x' },
+  { fill: '#6CC2F0', kind: 'x' },
+  { fill: '#6CC2F0', kind: 'x' },
+  { fill: '#F0CA52', kind: 'mouse' },
+  { fill: '#B55B98', kind: 'x' },
+  { fill: '#F0CA52', kind: 'x' },
+  { fill: '#B55B98', kind: 'x' },
+];
+
+const MINI_INFO_LB: Array<{ rank: number; color: string; avatar: AvatarId }> = [
+  { rank: 1, color: '#F5B52B', avatar: 'gator' },
+  { rank: 2, color: '#6DAEF2', avatar: 'calico-mouse' },
+  { rank: 3, color: '#DC8B4B', avatar: 'mouse-classic' },
+];
+
 function getLeagueCountdown(): string {
   const now = new Date();
   const midnight = new Date(now);
@@ -61,50 +91,54 @@ function getLeagueCountdown(): string {
   return `${h}:${m}:${s}`;
 }
 
-function LeagueMascotSvg({ tier, locked }: { tier: LeagueTier; locked: boolean }) {
+function CountryFlagInline({ code, flag }: { code: string; flag: string }) {
+  if (code === 'MD') {
+    return (
+      <span className="league-md-flag" aria-hidden="true">
+        <MouseFaceIcon size={12} />
+      </span>
+    );
+  }
   return (
-    <svg
-      viewBox="0 0 120 120"
-      className={`league-mascot-svg ${locked ? 'league-mascot-svg--locked' : ''}`}
-      aria-hidden="true"
-    >
-      {/* Pedestal */}
-      <ellipse cx="60" cy="106" rx="42" ry="10" fill={tier.pedestalColor} />
-      <rect x="24" y="92" width="72" height="14" rx="7" fill={tier.badgeColor} opacity="0.32" />
+    <span className="league-row-flag" aria-hidden="true">
+      {flag}
+    </span>
+  );
+}
 
-      {/* Plump league mouse */}
-      <circle cx="34" cy="40" r="17" fill={tier.furColor} />
-      <circle cx="35" cy="41" r="10" fill={tier.earInner} />
-      <circle cx="86" cy="40" r="17" fill={tier.furColor} />
-      <circle cx="85" cy="41" r="10" fill={tier.earInner} />
-
-      <ellipse cx="60" cy="70" rx="34" ry="30" fill={tier.furColor} />
-      <ellipse cx="60" cy="80" rx="22" ry="15" fill="#FFFDF9" />
-
-      {/* Eyes */}
-      <circle cx="47" cy="64" r="5" fill="#2A1B12" />
-      <circle cx="48.5" cy="62.5" r="1.7" fill="#FFFFFF" />
-      <circle cx="73" cy="64" r="5" fill="#2A1B12" />
-      <circle cx="74.5" cy="62.5" r="1.7" fill="#FFFFFF" />
-
-      {/* Pink nose + cheerful smile */}
-      <ellipse cx="60" cy="73" rx="4.5" ry="3.2" fill="#E88A94" />
-      <path d="M53 79 Q60 85 67 79" fill="none" stroke="#4D3529" strokeWidth="2.5" strokeLinecap="round" />
-
-      {/* Tier crown */}
-      <polygon
-        points="44,32 48,18 55,25 60,14 65,25 72,18 76,32"
-        fill={tier.badgeColor}
-        stroke="#FFFFFF"
-        strokeWidth="2"
-        strokeLinejoin="round"
-      />
-    </svg>
+function RankEarBadge({ rank }: { rank: 1 | 2 | 3 }) {
+  const fills: Record<1 | 2 | 3, { main: string; stroke: string; hi: string }> = {
+    1: { main: '#F6B828', stroke: '#D4890B', hi: '#FFE58A' },
+    2: { main: '#7DB2EA', stroke: '#5287C4', hi: '#CFE6FF' },
+    3: { main: '#DC8C4D', stroke: '#B06229', hi: '#F8C69B' },
+  };
+  const palette = fills[rank];
+  return (
+    <span className={`league-rank-ear-badge league-rank-ear-badge--${rank}`} aria-hidden="true">
+      <svg viewBox="0 0 36 34" width="32" height="30">
+        <circle cx="9" cy="10" r="6.5" fill={palette.main} stroke={palette.stroke} strokeWidth="1.6" />
+        <circle cx="27" cy="10" r="6.5" fill={palette.main} stroke={palette.stroke} strokeWidth="1.6" />
+        <circle cx="9.2" cy="10.2" r="3" fill={palette.hi} opacity="0.6" />
+        <circle cx="26.8" cy="10.2" r="3" fill={palette.hi} opacity="0.6" />
+        <ellipse cx="18" cy="20" rx="12.5" ry="11.2" fill={palette.main} stroke={palette.stroke} strokeWidth="1.6" />
+        <text
+          x="18"
+          y="24.5"
+          textAnchor="middle"
+          fill="#FFFFFF"
+          fontSize="14.5"
+          fontWeight="800"
+          fontFamily="var(--font-display)"
+        >
+          {rank}
+        </text>
+      </svg>
+    </span>
   );
 }
 
 /**
- * Mouse League leaderboard & tier carousel matching photo-5.png + photo-8.png info overlay.
+ * Mouse League leaderboard & 3D figurine tier carousel matching photo-5.png + photo-8.png 1:1.
  * 100% offline-friendly local league standings scaled to player progress.
  */
 export function LeagueView({
@@ -126,7 +160,9 @@ export function LeagueView({
   }, []);
 
   const viewedTier = LEAGUE_TIERS[viewedTierIdx];
+  const nextTier = viewedTierIdx < LEAGUE_TIERS.length - 1 ? LEAGUE_TIERS[viewedTierIdx + 1] : null;
   const isLocked = leagueStars < viewedTier.requiredStars;
+  const isNextLocked = nextTier ? leagueStars < nextTier.requiredStars : false;
 
   const standings = useMemo(() => {
     const tierFloor = viewedTierIdx * 24;
@@ -166,11 +202,19 @@ export function LeagueView({
     return null;
   };
 
-  const starBonusForRank = (rank: number): string | null => {
-    if (rank === 1) return '+20★';
-    if (rank === 2) return '+15★';
-    if (rank === 3) return '+10★';
+  const starBonusForRank = (rank: number): number | null => {
+    if (rank === 1) return 20;
+    if (rank === 2) return 15;
+    if (rank === 3) return 10;
     return null;
+  };
+
+  const playerBonus = starBonusForRank(playerRank) ?? 1;
+
+  const handleGoCollect = (e: MouseEvent<HTMLButtonElement>) => {
+    soundEngine.playButtonTap();
+    emitFxFromElement(e.currentTarget, 'button');
+    onGoCollect();
   };
 
   return (
@@ -193,7 +237,8 @@ export function LeagueView({
         <div className="league-ribbon-wrap">
           <div className="league-ribbon">Mouse League</div>
           <div className="league-timer-pill" aria-label="Time remaining in today's league">
-            ⏱ {countdown}
+            <ClockIcon size={13} />
+            <span>{countdown}</span>
           </div>
         </div>
 
@@ -212,7 +257,7 @@ export function LeagueView({
         </button>
       </header>
 
-      {/* Interactive League Tier Carousel */}
+      {/* Interactive League Tier Carousel with Active Center 3D Figurine + Peeking Next Tier (photo-5.png) */}
       <section className="league-carousel" aria-label="League tiers">
         <button
           id="btn-league-prev"
@@ -225,23 +270,60 @@ export function LeagueView({
           }}
           aria-label="Previous league tier"
         >
-          ‹
+          <span className="icon-flip-x" aria-hidden="true">
+            <ChevronRightIcon size={18} />
+          </span>
         </button>
 
-        <div className="league-tier-stage">
-          <div className="league-mascot-wrap">
-            <LeagueMascotSvg tier={viewedTier} locked={isLocked} />
-            {isLocked && (
-              <span className="league-lock-pill">
-                🔒 {viewedTier.requiredStars}★
-              </span>
+        <div className={`league-tier-stage ${nextTier ? 'league-tier-stage--with-peek' : ''}`}>
+          <div className="league-figurines-row">
+            <div className="league-figurine-primary">
+              <LeagueFigurineArt tierId={viewedTier.id} locked={isLocked} size={136} />
+              {isLocked && (
+                <span className="league-lock-badge" aria-label={`Requires ${viewedTier.requiredStars} stars`}>
+                  <LockIcon size={13} />
+                  <span>{viewedTier.requiredStars}</span>
+                  <StarIcon size={11} />
+                </span>
+              )}
+              <div
+                className="league-tier-ribbon"
+                style={{ backgroundColor: viewedTier.badgeColor }}
+              >
+                {viewedTier.name}
+              </div>
+            </div>
+
+            {nextTier && (
+              <button
+                type="button"
+                className="league-figurine-peek"
+                onClick={() => {
+                  soundEngine.playButtonTap();
+                  setViewedTierIdx((i) => Math.min(LEAGUE_TIERS.length - 1, i + 1));
+                }}
+                aria-label={`Preview ${nextTier.name} League (${nextTier.requiredStars} stars required)`}
+              >
+                <LeagueFigurineArt tierId={nextTier.id} locked={isNextLocked} size={94} />
+                {isNextLocked && (
+                  <span className="league-peek-lock-badge" aria-hidden="true">
+                    <LockIcon size={14} />
+                    <span className="league-peek-star-pill">
+                      <span>{nextTier.requiredStars}</span>
+                      <StarIcon size={10} />
+                    </span>
+                  </span>
+                )}
+              </button>
             )}
           </div>
-          <div className="league-tier-name" style={{ color: viewedTier.badgeColor }}>
-            {viewedTier.name} League
-          </div>
+
           <div className="league-stars-pill">
-            Current: <strong>{leagueStars} ★</strong>
+            <span>Current:</span>
+            <strong>{leagueStars}</strong>
+            <span className="league-inline-star" aria-hidden="true">
+              <StarIcon size={14} />
+            </span>
           </div>
         </div>
 
@@ -256,7 +338,7 @@ export function LeagueView({
           }}
           aria-label="Next league tier"
         >
-          ›
+          <ChevronRightIcon size={18} />
         </button>
       </section>
 
@@ -268,6 +350,7 @@ export function LeagueView({
             const country = getCountryByCode(entry.countryCode);
             const gift = giftForRank(rank);
             const bonus = starBonusForRank(rank);
+            const isTopThree = rank === 1 || rank === 2 || rank === 3;
             return (
               <div
                 key={entry.id}
@@ -275,9 +358,18 @@ export function LeagueView({
                   rank <= 3 ? `league-row--top${rank}` : ''
                 }`}
               >
-                <div className={`league-rank-badge ${rank <= 3 ? `league-rank-badge--${rank}` : ''}`}>
-                  <span>{rank}</span>
-                  {bonus && <small>{bonus}</small>}
+                <div className="league-rank-col" aria-label={`Rank ${rank}`}>
+                  {isTopThree ? (
+                    <RankEarBadge rank={rank} />
+                  ) : (
+                    <span className="league-rank-plain">{rank}</span>
+                  )}
+                  {bonus !== null && (
+                    <span className="league-rank-bonus-pill">
+                      <span>+{bonus}</span>
+                      <StarIcon size={10} />
+                    </span>
+                  )}
                 </div>
 
                 <FramedAvatar avatarId={entry.avatarId} frameId={entry.frameId} size={42} />
@@ -285,19 +377,17 @@ export function LeagueView({
                 <div className="league-row-info">
                   <div className="league-row-name">
                     <span>{entry.name}</span>
-                    <span className="league-row-flag" aria-hidden="true">
-                      {country.flag}
-                    </span>
+                    <CountryFlagInline code={country.code} flag={country.flag} />
                   </div>
                   {entry.isPlayer && <span className="online-pill">Online now</span>}
                 </div>
 
                 <div className="league-row-right">
-                  {gift && <GiftBoxSvg color={gift} size={30} />}
                   <div className="league-cheese-score">
                     <CheeseWedgeIcon filled size={18} />
                     <span>{entry.cheeseCount}</span>
                   </div>
+                  {gift && <GiftBoxSvg color={gift} size={30} />}
                 </div>
               </div>
             );
@@ -308,7 +398,13 @@ export function LeagueView({
       {/* Pinned Player Rank Bar + Go to Collect CTA (photo-5.png) */}
       <div className="league-footer-dock">
         <div className="league-you-summary">
-          <span className="league-you-rank">#{playerRank}</span>
+          <div className="league-you-rank-col">
+            <span className="league-you-rank">#{playerRank}</span>
+            <span className="league-rank-bonus-pill">
+              <span>+{playerBonus}</span>
+              <StarIcon size={10} />
+            </span>
+          </div>
           <FramedAvatar
             avatarId={profile.avatarId}
             frameId={profile.frameId}
@@ -316,8 +412,9 @@ export function LeagueView({
             size={42}
           />
           <div className="league-you-meta">
-            <strong>
-              {profile.name} <span aria-hidden="true">{playerCountry.flag}</span>
+            <strong className="league-row-name">
+              <span>{profile.name}</span>
+              <CountryFlagInline code={playerCountry.code} flag={playerCountry.flag} />
             </strong>
             <span className="online-pill">Online now</span>
           </div>
@@ -331,16 +428,14 @@ export function LeagueView({
           id="btn-league-collect"
           type="button"
           className="hero-pill-btn hero-pill-btn--orange hero-pill-btn--compact"
-          onClick={() => {
-            soundEngine.playButtonTap();
-            onGoCollect();
-          }}
+          onClick={handleGoCollect}
         >
-          Go to Collect
+          <span className="hero-pill-gloss" aria-hidden="true" />
+          <span>Go to Collect</span>
         </button>
       </div>
 
-      {/* Illustrated 4-Step League Info Overlay matching photo-8.png */}
+      {/* 2x2 Visual Illustrated League Info Overlay matching photo-8.png 1:1 */}
       {showInfo && (
         <div
           className="league-info-overlay"
@@ -353,48 +448,153 @@ export function LeagueView({
           }}
         >
           <div className="league-info-stage">
-            <h2 className="league-info-title">How Mouse League Works</h2>
+            <h2 className="league-info-title league-info-title--bubbly">Mouse League</h2>
 
-            <div className="league-steps-flow">
-              <div className="league-step-card">
-                <div className="league-step-icon">🧀</div>
-                <div className="league-step-body">
-                  <strong>1. Solve Boards</strong>
-                  <span>Clear Campaign, Daily, or Golden Cheese boards to earn ★ Stars.</span>
+            <div className="league-info-grid">
+              {/* Step 1: Mini 3x3 Puzzle Board */}
+              <div className="league-info-cell league-info-cell--1">
+                <div className="league-mini-board" aria-hidden="true">
+                  {MINI_INFO_BOARD.map((cell, idx) => (
+                    <span key={idx} style={{ backgroundColor: cell.fill }}>
+                      {cell.kind === 'mouse' ? (
+                        <MouseFaceIcon size={18} />
+                      ) : (
+                        <svg viewBox="0 0 16 16" width="14" height="14">
+                          <path
+                            d="M4 4 L12 12 M12 4 L4 12"
+                            stroke="#FFFFFF"
+                            strokeWidth="2.6"
+                            strokeLinecap="round"
+                          />
+                        </svg>
+                      )}
+                    </span>
+                  ))}
                 </div>
+                <span className="league-info-caption">Clear main levels</span>
+
+                <svg
+                  className="league-flow-arrow league-flow-arrow--12"
+                  viewBox="0 0 54 44"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M6 12 Q32 4 42 30"
+                    fill="none"
+                    stroke="#F89A1C"
+                    strokeWidth="6"
+                    strokeLinecap="round"
+                  />
+                  <polygon points="48,38 30,30 45,20" fill="#F89A1C" />
+                </svg>
               </div>
 
-              <div className="league-step-arrow" aria-hidden="true">⤵</div>
-
-              <div className="league-step-card">
-                <div className="league-step-icon">🏆</div>
-                <div className="league-step-body">
-                  <strong>2. Climb the Standings</strong>
-                  <span>Flawless clears and Golden Cheese runs grant bonus ★ every game.</span>
+              {/* Step 2: Mini 3-Row Leaderboard */}
+              <div className="league-info-cell league-info-cell--2">
+                <div className="league-mini-lb" aria-hidden="true">
+                  {MINI_INFO_LB.map((row) => (
+                    <div key={row.rank} className="league-mini-lb-row">
+                      <span
+                        className="league-mini-lb-rank"
+                        style={{ backgroundColor: row.color }}
+                      >
+                        {row.rank}
+                      </span>
+                      <ProfileAvatarSvg avatarId={row.avatar} size={22} />
+                      <span className="league-mini-lb-bar" />
+                    </div>
+                  ))}
                 </div>
+                <span className="league-info-caption">Top the Leaderboard</span>
+
+                <svg
+                  className="league-flow-arrow league-flow-arrow--23"
+                  viewBox="0 0 54 44"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M46 10 Q20 6 12 30"
+                    fill="none"
+                    stroke="#F89A1C"
+                    strokeWidth="6"
+                    strokeLinecap="round"
+                  />
+                  <polygon points="6,38 24,30 9,20" fill="#F89A1C" />
+                </svg>
               </div>
 
-              <div className="league-step-arrow" aria-hidden="true">⤵</div>
-
-              <div className="league-step-card">
-                <div className="league-step-icon">👑</div>
-                <div className="league-step-body">
-                  <strong>3. Unlock Higher Tiers</strong>
-                  <span>Rise from Iron → Bronze → Silver → Gold → Roquefort League!</span>
+              {/* Step 3: Glowing 3D Red Gift Box + Framed Avatar */}
+              <div className="league-info-cell league-info-cell--3">
+                <div className="league-info-reward-showcase" aria-hidden="true">
+                  <span className="league-info-reward-glow" />
+                  <GiftBoxSvg color="red" size={64} />
+                  <span className="league-info-reward-frame">
+                    <FramedAvatar
+                      avatarId="mouse-classic"
+                      frameId="gold-crown"
+                      levelBadge={99}
+                      size={48}
+                    />
+                  </span>
                 </div>
+                <span className="league-info-caption">Win exclusive frames and rewards</span>
+
+                <svg
+                  className="league-flow-arrow league-flow-arrow--34"
+                  viewBox="0 0 54 44"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M6 12 Q32 4 42 30"
+                    fill="none"
+                    stroke="#F89A1C"
+                    strokeWidth="6"
+                    strokeLinecap="round"
+                  />
+                  <polygon points="48,38 30,30 45,20" fill="#F89A1C" />
+                </svg>
               </div>
 
-              <div className="league-step-arrow" aria-hidden="true">⤵</div>
-
-              <div className="league-step-card">
-                <div className="league-step-icon">🎁</div>
-                <div className="league-step-body">
-                  <strong>4. Collect Cozy Rewards</strong>
-                  <span>Unlock avatar frames and burrow mice as you play — 100% ad-free.</span>
+              {/* Step 4: 3 Ascending 3D League Figurines + Golden Swooping Arrow */}
+              <div className="league-info-cell league-info-cell--4">
+                <div className="league-info-tiers-trio" aria-hidden="true">
+                  <span className="league-info-tier-item">
+                    <LeagueFigurineArt tierId="bronze" size={48} />
+                  </span>
+                  <span className="league-info-tier-item">
+                    <LeagueFigurineArt tierId="silver" size={56} />
+                  </span>
+                  <span className="league-info-tier-item">
+                    <LeagueFigurineArt tierId="gold" size={66} />
+                  </span>
+                  <svg className="league-info-ascend-arrow" viewBox="0 0 150 54">
+                    <defs>
+                      <linearGradient id="league-swoop-gold" x1="0" y1="1" x2="1" y2="0">
+                        <stop offset="0%" stopColor="#FFE478" />
+                        <stop offset="100%" stopColor="#F59B14" />
+                      </linearGradient>
+                    </defs>
+                    <path
+                      d="M12 46 Q80 42 128 14"
+                      fill="none"
+                      stroke="url(#league-swoop-gold)"
+                      strokeWidth="7"
+                      strokeLinecap="round"
+                    />
+                    <polygon points="140,6 116,10 130,27" fill="#F8B024" />
+                  </svg>
                 </div>
+                <span className="league-info-caption">
+                  Earn{' '}
+                  <span className="league-inline-star" aria-label="stars">
+                    <StarIcon size={14} />
+                  </span>{' '}
+                  to reach higher leagues
+                </span>
               </div>
             </div>
 
+            <div className="league-info-note">Clear boards daily to climb &amp; hold your league</div>
             <div className="league-tap-continue">Tap to Continue</div>
           </div>
         </div>

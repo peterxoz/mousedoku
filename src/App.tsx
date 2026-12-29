@@ -4,6 +4,7 @@ import { CampaignView } from './components/CampaignView';
 import { HelpIcon } from './components/CheeseIcons';
 import { DailyStreakView } from './components/DailyStreakView';
 import { HomeView } from './components/HomeView';
+import { JuicyFxOverlay } from './components/JuicyFx';
 import { LeagueView } from './components/LeagueView';
 import {
   OutOfCheeseModal,
@@ -18,6 +19,7 @@ import { QuickPlayView } from './components/QuickPlayView';
 import { getMouseById, MOUSE_COMPANIONS } from './data/mice';
 import { getLocalDateString } from './state/storage';
 import { useGameStore } from './state/useGameStore';
+import { haptics } from './utils/haptics';
 
 type Screen = 'home' | 'play' | 'campaign' | 'quick' | 'streak' | 'league' | 'burrow';
 
@@ -54,6 +56,37 @@ export function App() {
   const [winReadyForId, setWinReadyForId] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const shellRef = useRef<HTMLDivElement | null>(null);
+
+  // Sync dramatic haptic events to a subtle 1-frame kinetic micro-punch (even on desktop / iOS Safari)
+  useEffect(() => {
+    return haptics.subscribePulse((kind) => {
+      const el = shellRef.current;
+      if (!el || typeof el.animate !== 'function') return;
+      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+      if (kind === 'mistake' || kind === 'lose') {
+        el.animate(
+          [
+            { transform: 'translate3d(0, 0, 0)' },
+            { transform: 'translate3d(-4px, 1px, 0)' },
+            { transform: 'translate3d(4px, -1px, 0)' },
+            { transform: 'translate3d(-2px, 0, 0)' },
+            { transform: 'translate3d(0, 0, 0)' },
+          ],
+          { duration: 220, easing: 'ease-out' },
+        );
+      } else if (kind === 'reveal' || kind === 'win') {
+        el.animate(
+          [
+            { transform: 'scale(1)' },
+            { transform: 'scale(1.008)' },
+            { transform: 'scale(1)' },
+          ],
+          { duration: 180, easing: 'cubic-bezier(0.22, 1.35, 0.36, 1)' },
+        );
+      }
+    });
+  }, []);
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -139,7 +172,7 @@ export function App() {
   };
 
   const handleShareFriends = async () => {
-    const shareText = `Play Mousedoku with me! I'm on Level ${nextCampaignLevel} (${stats.totalSolved} boards solved, ${stats.currentDailyStreak}-day streak) 🐭🧀`;
+    const shareText = `Play Mousedoku with me! I'm on Level ${nextCampaignLevel} (${stats.totalSolved} boards solved, ${stats.currentDailyStreak}-day streak)!`;
     const shareUrl = window.location.origin;
     try {
       if (navigator.share) {
@@ -166,10 +199,12 @@ export function App() {
 
   return (
     <div
+      ref={shellRef}
       className={`app-shell ${screen === 'home' ? 'app-shell--home' : ''} ${
         screen === 'league' ? 'app-shell--league' : ''
       }`}
     >
+      <JuicyFxOverlay />
       {screen === 'home' && (
         <HomeView
           profile={profile}

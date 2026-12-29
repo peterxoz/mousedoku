@@ -14,9 +14,14 @@ import {
 } from '../data/profileData';
 import { createRng, hashStringToSeed } from '../engine/rng';
 import { buildDailyShareText } from '../state/storage';
+import { emitFxBurst, emitFxConfettiCannon, haptics, subscribeFx } from '../utils/haptics';
 
 describe('Mouse companions & unlock milestones', () => {
-  it('always unlocks starter mouse Pip and unlocks all 12 companions at high stats', () => {
+  it('always unlocks starter mouse Pip, defines spriteFilter on all 12, and unlocks all at high stats', () => {
+    for (const m of MOUSE_COMPANIONS) {
+      expect(typeof m.spriteFilter).toBe('string');
+      expect(m.spriteFilter.length).toBeGreaterThan(0);
+    }
     const emptyUnlocked = getUnlockedMice({
       totalSolved: 0,
       flawlessSolved: 0,
@@ -74,7 +79,7 @@ describe('Theme palettes', () => {
   });
 });
 
-describe('Deterministic RNG & SoundEngine safety', () => {
+describe('Deterministic RNG, Haptics, FX Bus & SoundEngine safety', () => {
   it('produces repeatable sequences from the same string seed', () => {
     const r1 = createRng('mousedoku-test-seed');
     const r2 = createRng(hashStringToSeed('mousedoku-test-seed'));
@@ -83,7 +88,27 @@ describe('Deterministic RNG & SoundEngine safety', () => {
     expect(seq1).toEqual(seq2);
   });
 
-  it('safely no-ops SoundEngine 4-channel controls in headless Node environments without AudioContext', () => {
+  it('dispatches haptic pulses and FX bus bursts safely in headless Node', () => {
+    const pulses: string[] = [];
+    const unsubH = haptics.subscribePulse((k) => pulses.push(k));
+    haptics.setEnabled(true);
+    haptics.tap();
+    haptics.placeMouse(3);
+    haptics.mistake();
+    haptics.outOfCheese();
+    haptics.win();
+    expect(pulses).toEqual(['tap', 'mouse', 'mistake', 'lose', 'win']);
+    unsubH();
+
+    const fxEvents: string[] = [];
+    const unsubFx = subscribeFx((ev) => fxEvents.push(ev.type));
+    emitFxBurst({ x: 100, y: 100, kind: 'mouse' });
+    emitFxConfettiCannon();
+    expect(fxEvents).toEqual(['burst', 'confetti-cannon']);
+    unsubFx();
+  });
+
+  it('safely no-ops SoundEngine 4-channel controls & all v3 foley cues without AudioContext', () => {
     soundEngine.configure({
       sfxEnabled: true,
       musicEnabled: true,
@@ -97,8 +122,15 @@ describe('Deterministic RNG & SoundEngine safety', () => {
       soundEngine.playPlaceMouse(2);
       soundEngine.playMascotGiggle();
       soundEngine.playMistake();
+      soundEngine.playLose();
       soundEngine.playHint();
       soundEngine.playSweep();
+      soundEngine.playReveal();
+      soundEngine.playUndo();
+      soundEngine.playBoardDrop(8);
+      soundEngine.playLineClear();
+      soundEngine.playToggle(true);
+      soundEngine.playToggle(false);
       soundEngine.playWin();
     }).not.toThrow();
     soundEngine.configure({

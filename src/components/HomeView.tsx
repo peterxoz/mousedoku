@@ -2,7 +2,8 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { soundEngine } from '../audio/soundEngine';
 import type { MouseCompanion } from '../data/mice';
 import type { PlayerProfile } from '../state/storage';
-import { SettingsIcon } from './CheeseIcons';
+import { emitFxFromElement } from '../utils/haptics';
+import { ClockIcon, SettingsIcon } from './CheeseIcons';
 import { MousedokuLogo, PodiumBadgeSvg, StandingMouseMascot } from './MousedokuArt';
 import { FramedAvatar, StreakEmblemSvg } from './ProfileAvatars';
 
@@ -22,14 +23,6 @@ interface HomeViewProps {
   onOpenBurrow: () => void;
   onOpenSettings: () => void;
 }
-
-const MASCOT_SPARKLES = [
-  { x: '-44px', y: '-38px', delay: '0ms' },
-  { x: '46px', y: '-34px', delay: '35ms' },
-  { x: '-56px', y: '4px', delay: '60ms' },
-  { x: '56px', y: '8px', delay: '45ms' },
-  { x: '0px', y: '-58px', delay: '20ms' },
-];
 
 function getCountdownToMidnight(): string {
   const now = new Date();
@@ -73,13 +66,19 @@ export function HomeView({
     fn();
   };
 
-  const handleMascotTap = () => {
+  const handleMascotTap = (e: React.MouseEvent<HTMLButtonElement>) => {
     soundEngine.playMascotGiggle();
+    emitFxFromElement(e.currentTarget, 'pet');
     setGiggleSeq((s) => s + 1);
   };
 
   return (
     <div className="home-screen screen-enter">
+      {/* Animated drifting Home checkerboard background that fades cleanly past the title */}
+      <div className="home-bg-backdrop" aria-hidden="true">
+        <div className="home-bg-scroll-layer" />
+      </div>
+
       {/* Top Bar: Framed Profile Avatar · Floating Streak Pill · Settings Circle */}
       <header className="home-topbar home-rise" style={{ '--rise-delay': '0ms' } as CSSProperties}>
         <button
@@ -122,13 +121,13 @@ export function HomeView({
         </button>
       </header>
 
-      {/* Center Logo */}
+      {/* Dead-Center Logo */}
       <div className="home-logo-wrap home-rise" style={{ '--rise-delay': '60ms' } as CSSProperties}>
         <h1 className="sr-only">Mousedoku</h1>
         <MousedokuLogo className="home-logo-svg" />
       </div>
 
-      {/* Interactive Standing Mouse Mascot + Left Mouse League Podium */}
+      {/* Standing 3D Plush Mouse Mascot + Left Mouse League Podium */}
       <div className="home-mascot-stage home-rise" style={{ '--rise-delay': '110ms' } as CSSProperties}>
         <button
           id="btn-home-league"
@@ -149,37 +148,25 @@ export function HomeView({
           onClick={handleMascotTap}
           aria-label={`Say hi to ${equippedMouse.name}`}
         >
-          {giggleSeq > 0 && (
-            <span key={giggleSeq} className="mascot-sparkle-layer" aria-hidden="true">
-              {MASCOT_SPARKLES.map((sp, i) => (
-                <span
-                  key={i}
-                  className="mascot-sparkle"
-                  style={
-                    {
-                      '--sx': sp.x,
-                      '--sy': sp.y,
-                      animationDelay: sp.delay,
-                    } as CSSProperties
-                  }
-                />
-              ))}
-            </span>
-          )}
           <span key={`hop-${giggleSeq}`} className={giggleSeq > 0 ? 'mascot-hop-wrap' : ''}>
             <StandingMouseMascot mouse={equippedMouse} className="home-mascot-svg" />
           </span>
         </button>
       </div>
 
-      {/* Primary Big Glowing Action Buttons */}
+      {/* Primary Big Glowing Action Buttons matching photo-1.png */}
       <div className="home-actions home-rise" style={{ '--rise-delay': '160ms' } as CSSProperties}>
         <button
           id="btn-home-play-level"
           type="button"
           className="hero-pill-btn hero-pill-btn--orange"
-          onClick={tapThen(onPlayCampaign)}
+          onClick={(e) => {
+            soundEngine.playButtonTap();
+            emitFxFromElement(e.currentTarget, 'button');
+            onPlayCampaign();
+          }}
         >
+          <span className="hero-pill-gloss" aria-hidden="true" />
           <span className="hero-pill-sheen" aria-hidden="true" />
           <span>Level {nextCampaignLevel}</span>
         </button>
@@ -189,41 +176,59 @@ export function HomeView({
             id="btn-home-daily"
             type="button"
             className="hero-pill-btn hero-pill-btn--blue"
-            onClick={tapThen(onPlayDaily)}
+            onClick={(e) => {
+              soundEngine.playButtonTap();
+              emitFxFromElement(e.currentTarget, 'button');
+              onPlayDaily();
+            }}
           >
-            {todayDailyDone ? 'Daily Challenge ✓' : 'Daily Challenge'}
+            <span className="hero-pill-gloss" aria-hidden="true" />
+            <span>Daily Challenge</span>
+            {todayDailyDone && (
+              <span className="hero-pill-done-badge" aria-label="Completed today">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M3 8.5l3.2 3.2L13 4.8" />
+                </svg>
+              </span>
+            )}
           </button>
           <span className="daily-countdown-tag" aria-label="Time until next daily puzzle">
-            ⏱ {countdown}
+            <span className="daily-countdown-icon" aria-hidden="true">
+              <ClockIcon size={13} />
+            </span>
+            <span>{countdown}</span>
           </span>
         </div>
 
-        <div className="home-secondary-row home-secondary-row--three">
+        {/* Minimal, whisper-quiet secondary links so the hero pills stay dominant */}
+        <nav className="home-minimal-links" aria-label="More modes">
           <button
             id="btn-home-random"
             type="button"
-            className="soft-pill-btn"
+            className="home-ghost-link"
             onClick={tapThen(onOpenQuickPlay)}
           >
             Random
           </button>
+          <span className="home-ghost-dot" aria-hidden="true" />
           <button
             id="btn-home-levels"
             type="button"
-            className="soft-pill-btn"
+            className="home-ghost-link"
             onClick={tapThen(onOpenLevels)}
           >
             Levels
           </button>
+          <span className="home-ghost-dot" aria-hidden="true" />
           <button
             id="btn-home-burrow"
             type="button"
-            className="soft-pill-btn"
+            className="home-ghost-link"
             onClick={tapThen(onOpenBurrow)}
           >
-            Burrow
+            Mice
           </button>
-        </div>
+        </nav>
       </div>
     </div>
   );

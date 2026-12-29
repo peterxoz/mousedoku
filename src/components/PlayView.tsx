@@ -4,8 +4,17 @@ import type { MouseCompanion } from '../data/mice';
 import { DIFFICULTY_META } from '../engine/types';
 import type { GameAction, GameState } from '../state/gameReducer';
 import type { UserSettings } from '../state/storage';
+import { emitFxFromElement, haptics } from '../utils/haptics';
 import { Board } from './Board';
-import { CheeseWedgeIcon, SettingsIcon } from './CheeseIcons';
+import {
+  CheeseWedgeIcon,
+  ClockIcon,
+  FlameIcon,
+  SettingsIcon,
+  SparkleIcon,
+  StarIcon,
+  TargetIcon,
+} from './CheeseIcons';
 import { PeekingMouseMascot, RuleDiagramSvg } from './MousedokuArt';
 import { Toolbar } from './Toolbar';
 
@@ -67,20 +76,22 @@ export function PlayView({
     game.puzzle.levelNumber !== undefined &&
     (game.puzzle.levelNumber % 10 === 0 || Boolean(game.puzzle.title));
 
-  // Cinematic board intro ribbon matching photo-1.png (Daily Challenge) & photo-6.png (Golden Cheese Challenge Mode)
+  // Edge-to-edge translucent intro ribbon matching photo-1.png & photo-6.png
   const introKey = `${game.puzzle.id}-${game.boardAnimSeq ?? 1}`;
   const hasIntroBanner = isDaily || isGoldenChallenge || isMilestone;
   const [dismissedIntroKey, setDismissedIntroKey] = useState<string | null>(null);
+  const [petCount, setPetCount] = useState(0);
 
   useEffect(() => {
     if (!hasIntroBanner) return;
-    const id = window.setTimeout(() => setDismissedIntroKey(introKey), 1800);
+    const id = window.setTimeout(() => setDismissedIntroKey(introKey), 1850);
     return () => window.clearTimeout(id);
   }, [hasIntroBanner, introKey]);
 
-  const showIntroBanner = hasIntroBanner && dismissedIntroKey !== introKey && game.status === 'playing';
+  const showIntroBanner =
+    hasIntroBanner && dismissedIntroKey !== introKey && game.status === 'playing';
 
-  // Keyboard shortcuts on desktop (Z / Ctrl+Z = Undo, H = Hint, S = Sketch, R = Reset)
+  // Clean keyboard shortcuts on desktop (Ctrl/Cmd+Z = Undo, H = Hint, W = Whisker Sweep)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (
@@ -96,7 +107,7 @@ export function PlayView({
       } else if (!e.metaKey && !e.ctrlKey && !e.altKey) {
         const k = e.key.toLowerCase();
         if (k === 'h') dispatchGame({ type: 'SHOW_SMART_HINT' });
-        else if (k === 's') dispatchGame({ type: 'TOGGLE_DRAFT_MODE' });
+        else if (k === 'w') dispatchGame({ type: 'USE_WHISKER_SWEEP' });
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -135,15 +146,27 @@ export function PlayView({
         : 'idle';
 
   const justLostLife = game.lastEvent === 'mistake' || game.lastEvent === 'lose';
+
+  const comboTier =
+    game.combo >= 5 ? 4 : game.combo === 4 ? 3 : game.combo === 3 ? 2 : game.combo === 2 ? 1 : 0;
   const liveComboLabel =
-    game.combo >= 4
-      ? `On Fire ×${game.combo}!`
-      : game.combo >= 2
-        ? `Combo ×${game.combo}!`
-        : null;
+    game.combo >= 5
+      ? `Unstoppable ×${game.combo}!`
+      : game.combo === 4
+        ? 'On Fire ×4!'
+        : game.combo === 3
+          ? 'Awesome ×3!'
+          : game.combo === 2
+            ? 'Sweet ×2!'
+            : null;
 
   return (
     <main className="play-screen screen-enter" aria-label="Active puzzle">
+      {/* Brief crimson edge vignette pulse on mistake */}
+      {game.lastError && (
+        <div key={`err-flash-${game.lastError.id}`} className="play-mistake-flash" aria-hidden="true" />
+      )}
+
       <header className="play-topbar">
         <button
           id="btn-back-home"
@@ -219,7 +242,7 @@ export function PlayView({
                 <CheeseWedgeIcon
                   key={idx}
                   filled={idx < game.lives}
-                  size={24}
+                  size={25}
                   className={
                     justLostLife && idx === game.lives ? 'cheese-wedge--just-lost' : 'cheese-wedge'
                   }
@@ -228,17 +251,29 @@ export function PlayView({
             </div>
           )}
 
-          {/* Side-by-side stopwatch pill on Daily Challenge (photo-1.png) */}
           {isDaily && (
             <div className="lives-pill daily-clock-pill" aria-label="Elapsed daily time">
-              <span aria-hidden="true">⏱</span>
+              <span className="daily-clock-icon" aria-hidden="true">
+                <ClockIcon size={16} />
+              </span>
               <span>{formatTime(game.elapsedSec)}</span>
             </div>
           )}
 
           {!isDaily && (
             <div key={`peek-${game.eventSeq}`} className="peeking-mouse-anchor">
-              <PeekingMouseMascot mouse={equippedMouse} mood={peekMood} />
+              <button
+                type="button"
+                className={`peeking-mouse-btn ${petCount > 0 ? 'peeking-mouse-btn--pet' : ''}`}
+                onClick={(e) => {
+                  soundEngine.playMascotGiggle();
+                  emitFxFromElement(e.currentTarget, 'pet');
+                  setPetCount((c) => c + 1);
+                }}
+                aria-label={`Pet ${equippedMouse.name}`}
+              >
+                <PeekingMouseMascot mouse={equippedMouse} mood={peekMood} />
+              </button>
             </div>
           )}
         </div>
@@ -268,8 +303,15 @@ export function PlayView({
       </div>
 
       {liveComboLabel && game.lastEvent === 'place-mouse' && (
-        <div key={`combo-${game.eventSeq}`} className="combo-pill" role="status">
-          ✨ {liveComboLabel}
+        <div
+          key={`combo-${game.eventSeq}`}
+          className={`combo-pill combo-pill--tier-${comboTier}`}
+          role="status"
+        >
+          <span className="combo-pill-icon" aria-hidden="true">
+            {comboTier >= 3 ? <FlameIcon size={15} /> : <SparkleIcon size={15} />}
+          </span>
+          <span>{liveComboLabel}</span>
         </div>
       )}
 
@@ -280,8 +322,11 @@ export function PlayView({
             type="button"
             className="btn btn--ghost btn--sm"
             onClick={() => dispatchGame({ type: 'CLEAR_ERROR' })}
+            aria-label="Dismiss error"
           >
-            ✕
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+              <path d="M4 4l8 8M12 4l-8 8" />
+            </svg>
           </button>
         </div>
       )}
@@ -296,48 +341,22 @@ export function PlayView({
               id="btn-apply-hint"
               type="button"
               className="btn btn--primary btn--sm"
-              onClick={() => dispatchGame({ type: 'APPLY_SMART_HINT', autoX: settings.autoX })}
+              onClick={() => {
+                haptics.tap();
+                dispatchGame({ type: 'APPLY_SMART_HINT', autoX: settings.autoX });
+              }}
             >
               Apply
             </button>
             <button
               type="button"
               className="btn btn--sm"
-              onClick={() => dispatchGame({ type: 'DISMISS_HINT' })}
+              onClick={() => {
+                haptics.tap();
+                dispatchGame({ type: 'DISMISS_HINT' });
+              }}
             >
               OK
-            </button>
-          </div>
-        </div>
-      )}
-
-      {game.isDraftMode && game.status === 'playing' && (
-        <div className="feedback-banner feedback-banner--draft" role="status">
-          <span>
-            <strong>Sketch Mode:</strong> Try moves safely before applying.
-          </span>
-          <div className="feedback-actions">
-            <button
-              id="btn-apply-draft"
-              type="button"
-              className="btn btn--primary btn--sm"
-              onClick={() =>
-                dispatchGame({
-                  type: 'APPLY_DRAFT',
-                  autoX: settings.autoX,
-                  zenMode: settings.zenMode,
-                })
-              }
-            >
-              Apply
-            </button>
-            <button
-              id="btn-clear-draft"
-              type="button"
-              className="btn btn--sm"
-              onClick={() => dispatchGame({ type: 'CLEAR_DRAFT' })}
-            >
-              Clear
             </button>
           </div>
         </div>
@@ -352,40 +371,51 @@ export function PlayView({
           dispatch={dispatchGame}
         />
 
-        {/* Cinematic Challenge / Golden Cheese Intro Banner (photo-1.png & photo-6.png) */}
         {showIntroBanner && (
           <button
             type="button"
-            className={`board-intro-banner ${
-              isGoldenChallenge ? 'board-intro-banner--golden' : ''
+            className={`board-intro-banner board-intro-banner--ribbon ${
+              isGoldenChallenge
+                ? 'board-intro-banner--golden'
+                : isDaily
+                  ? 'board-intro-banner--daily'
+                  : ''
             }`}
-            onClick={() => setDismissedIntroKey(introKey)}
+            onClick={() => {
+              haptics.tap();
+              setDismissedIntroKey(introKey);
+            }}
             aria-label="Dismiss intro banner"
           >
+            <span className="board-intro-shimmer" aria-hidden="true" />
             <div className="board-intro-title">
               {isGoldenChallenge ? (
                 <>
-                  <CheeseWedgeIcon filled size={30} />
+                  <CheeseWedgeIcon filled size={32} />
                   <span>Golden Cheese</span>
                 </>
               ) : isDaily ? (
                 <>
-                  <span aria-hidden="true">🎯</span>
+                  <span className="board-intro-icon" aria-hidden="true">
+                    <TargetIcon size={28} />
+                  </span>
                   <span>Challenge</span>
                 </>
               ) : (
                 <>
-                  <span aria-hidden="true">★</span>
+                  <span className="board-intro-icon" aria-hidden="true">
+                    <StarIcon size={24} />
+                  </span>
                   <span>Level {game.puzzle.levelNumber}</span>
                 </>
               )}
             </div>
             <div className="board-intro-sub">
               {isGoldenChallenge
-                ? 'Challenge Mode · 1 Cheese, 2× Score'
+                ? 'Challenge Mode'
                 : isDaily
                   ? "Today's challenge has met its match."
-                  : game.puzzle.title ?? 'Milestone Cheese Board'}
+                  : game.puzzle.title ?? 'Milestone Board'}
             </div>
           </button>
         )}
@@ -394,7 +424,7 @@ export function PlayView({
       {game.status === 'won' ? (
         <div className="feedback-banner feedback-banner--hint" style={{ alignItems: 'center' }}>
           <span>
-            <strong>Cleared in {formatTime(game.elapsedSec)}!</strong> Ready for the next board?
+            <strong>Cleared in {formatTime(game.elapsedSec)}!</strong>
           </span>
           <button type="button" className="btn btn--primary btn--sm" onClick={onAdvanceAfterWin}>
             {game.puzzle.levelNumber !== undefined

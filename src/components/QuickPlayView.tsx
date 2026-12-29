@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { soundEngine } from '../audio/soundEngine';
 import { DIFFICULTY_META, type Difficulty } from '../engine/types';
 import type { PlayerStats } from '../state/storage';
-import { CheeseWedgeIcon } from './CheeseIcons';
+import { emitFxFromElement } from '../utils/haptics';
+import { CheeseWedgeIcon, StarIcon } from './CheeseIcons';
 
 interface QuickPlayViewProps {
   stats: PlayerStats;
@@ -37,8 +38,7 @@ export function QuickPlayView({
         <div>
           <h2 className="panel-title">Random Boards</h2>
           <p className="panel-desc">
-            Freshly generated boards with one unique solution. Seen boards are tracked so you never
-            get repeats.
+            Freshly generated, unique-solution boards that never repeat.
           </p>
         </div>
       </div>
@@ -47,18 +47,28 @@ export function QuickPlayView({
       <button
         id="toggle-golden-challenge"
         type="button"
-        className={`golden-mode-card ${goldenMode ? 'golden-mode-card--active' : ''}`}
-        onClick={() => {
-          soundEngine.playButtonTap();
-          setGoldenMode((v) => !v);
+        className={`golden-mode-card golden-mode-card--shimmer ${
+          goldenMode ? 'golden-mode-card--active' : ''
+        }`}
+        onClick={(e) => {
+          const next = !goldenMode;
+          soundEngine.playToggle(next);
+          if (next) emitFxFromElement(e.currentTarget, 'reveal');
+          setGoldenMode(next);
         }}
         aria-pressed={goldenMode}
       >
+        <span className="golden-mode-shimmer" aria-hidden="true" />
         <div className="golden-mode-left">
           <CheeseWedgeIcon filled size={30} />
           <div>
             <div className="golden-mode-title">Golden Cheese Challenge</div>
-            <div className="golden-mode-sub">1 Cheese life · 2× Score · +3 ★ League bonus</div>
+            <div className="golden-mode-sub">
+              1 Cheese life · 2× Score · +3{' '}
+              <span className="golden-mode-star" aria-hidden="true">
+                <StarIcon size={11} />
+              </span>
+            </div>
           </div>
         </div>
         <span className={`mini-pill-switch ${goldenMode ? 'mini-pill-switch--on' : ''}`}>
@@ -118,17 +128,16 @@ export function QuickPlayView({
         </div>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-        <span className="setting-sub">
-          Unique random boards tracked: {seenRandomCount} (plus 250 premade)
-        </span>
+      <div className="quick-play-footer">
+        <span className="setting-sub">Unique randoms played: {seenRandomCount}</span>
         <button
           id="btn-start-quick"
           type="button"
           className={`btn ${goldenMode ? 'btn--golden' : 'btn--primary'}`}
           disabled={isGenerating}
-          onClick={() => {
+          onClick={(e) => {
             soundEngine.playButtonTap();
+            emitFxFromElement(e.currentTarget, goldenMode ? 'reveal' : 'button');
             onStartQuickPlay(selectedDiff, selectedSize, goldenMode);
           }}
         >

@@ -63,15 +63,19 @@ export function useGameStore() {
         soundEngine.playMarkX();
         break;
       case 'erase-x':
-      case 'undo':
         soundEngine.playEraseX();
+        break;
+      case 'undo':
+        soundEngine.playUndo();
         break;
       case 'place-mouse':
         soundEngine.playPlaceMouse(game.combo);
         break;
       case 'mistake':
-      case 'lose':
         soundEngine.playMistake();
+        break;
+      case 'lose':
+        soundEngine.playLose();
         break;
       case 'hint':
         soundEngine.playHint();

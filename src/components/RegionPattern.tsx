@@ -1,56 +1,168 @@
+import { useId } from 'react';
+
+/**
+ * Colorblind / Pattern Mode region textures:
+ * Crisp, optically balanced micro-geometric marks calibrated to stay unmistakable
+ * across all 10 region indices without visually clashing against 3D Pixar mouse sprites.
+ */
 export function RegionPattern({ regionIdx, color }: { regionIdx: number; color: string }) {
-  const id = `pat-reg-${regionIdx}`;
+  const uid = useId().replace(/:/g, '');
+  const idx = ((regionIdx % 10) + 10) % 10;
+  const id = `pat-reg-${idx}-${uid}`;
+
   return (
-    <svg className="cell-pattern" aria-hidden="true">
+    <svg className="cell-pattern" aria-hidden="true" focusable="false">
       <defs>
-        {regionIdx === 0 && (
-          <pattern id={id} width="10" height="10" patternUnits="userSpaceOnUse">
-            <circle cx="5" cy="5" r="1.6" fill={color} />
-          </pattern>
-        )}
-        {regionIdx === 1 && (
-          <pattern id={id} width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <line x1="0" y1="0" x2="0" y2="8" stroke={color} strokeWidth="2" />
-          </pattern>
-        )}
-        {regionIdx === 2 && (
-          <pattern id={id} width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
-            <line x1="0" y1="0" x2="0" y2="8" stroke={color} strokeWidth="2" />
-          </pattern>
-        )}
-        {regionIdx === 3 && (
-          <pattern id={id} width="10" height="10" patternUnits="userSpaceOnUse">
-            <path d="M0 5 H10 M5 0 V10" stroke={color} strokeWidth="1.2" />
-          </pattern>
-        )}
-        {regionIdx === 4 && (
+        {/* 0: Staggered micro polka dots */}
+        {idx === 0 && (
           <pattern id={id} width="12" height="12" patternUnits="userSpaceOnUse">
-            <circle cx="6" cy="6" r="3" fill="none" stroke={color} strokeWidth="1.3" />
+            <circle cx="3" cy="3" r="1.25" fill={color} fillOpacity="0.88" />
+            <circle cx="9" cy="9" r="1.25" fill={color} fillOpacity="0.88" />
           </pattern>
         )}
-        {regionIdx === 5 && (
+
+        {/* 1: Fine 45-degree diagonal pinstripes */}
+        {idx === 1 && (
+          <pattern
+            id={id}
+            width="10"
+            height="10"
+            patternUnits="userSpaceOnUse"
+            patternTransform="rotate(45)"
+          >
+            <line
+              x1="5"
+              y1="0"
+              x2="5"
+              y2="10"
+              stroke={color}
+              strokeWidth="1.25"
+              strokeOpacity="0.82"
+            />
+          </pattern>
+        )}
+
+        {/* 2: Fine -45-degree diagonal pinstripes */}
+        {idx === 2 && (
+          <pattern
+            id={id}
+            width="10"
+            height="10"
+            patternUnits="userSpaceOnUse"
+            patternTransform="rotate(-45)"
+          >
+            <line
+              x1="5"
+              y1="0"
+              x2="5"
+              y2="10"
+              stroke={color}
+              strokeWidth="1.25"
+              strokeOpacity="0.82"
+            />
+          </pattern>
+        )}
+
+        {/* 3: Open airy micro plus-marks */}
+        {idx === 3 && (
+          <pattern id={id} width="14" height="14" patternUnits="userSpaceOnUse">
+            <path
+              d="M4.2 7 H9.8 M7 4.2 V9.8"
+              stroke={color}
+              strokeWidth="1.25"
+              strokeLinecap="round"
+              strokeOpacity="0.86"
+            />
+          </pattern>
+        )}
+
+        {/* 4: Delicate open rings */}
+        {idx === 4 && (
+          <pattern id={id} width="14" height="14" patternUnits="userSpaceOnUse">
+            <circle
+              cx="7"
+              cy="7"
+              r="2.8"
+              fill="none"
+              stroke={color}
+              strokeWidth="1.2"
+              strokeOpacity="0.86"
+            />
+          </pattern>
+        )}
+
+        {/* 5: Gentle rounded chevron waves */}
+        {idx === 5 && (
+          <pattern id={id} width="14" height="12" patternUnits="userSpaceOnUse">
+            <path
+              d="M1 8.5 L7 3.5 L13 8.5"
+              fill="none"
+              stroke={color}
+              strokeWidth="1.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeOpacity="0.85"
+            />
+          </pattern>
+        )}
+
+        {/* 6: Fine horizontal hairlines */}
+        {idx === 6 && (
           <pattern id={id} width="10" height="10" patternUnits="userSpaceOnUse">
-            <path d="M0 10 L5 0 L10 10" fill="none" stroke={color} strokeWidth="1.3" />
+            <line
+              x1="0"
+              y1="5"
+              x2="10"
+              y2="5"
+              stroke={color}
+              strokeWidth="1.25"
+              strokeOpacity="0.82"
+            />
           </pattern>
         )}
-        {regionIdx === 6 && (
-          <pattern id={id} width="8" height="8" patternUnits="userSpaceOnUse">
-            <line x1="0" y1="4" x2="8" y2="4" stroke={color} strokeWidth="1.6" />
-          </pattern>
-        )}
-        {regionIdx === 7 && (
-          <pattern id={id} width="8" height="8" patternUnits="userSpaceOnUse">
-            <line x1="4" y1="0" x2="4" y2="8" stroke={color} strokeWidth="1.6" />
-          </pattern>
-        )}
-        {regionIdx === 8 && (
+
+        {/* 7: Fine vertical hairlines */}
+        {idx === 7 && (
           <pattern id={id} width="10" height="10" patternUnits="userSpaceOnUse">
-            <rect x="3" y="3" width="4" height="4" fill={color} />
+            <line
+              x1="5"
+              y1="0"
+              x2="5"
+              y2="10"
+              stroke={color}
+              strokeWidth="1.25"
+              strokeOpacity="0.82"
+            />
           </pattern>
         )}
-        {regionIdx === 9 && (
-          <pattern id={id} width="12" height="12" patternUnits="userSpaceOnUse">
-            <polygon points="6,1 11,6 6,11 1,6" fill="none" stroke={color} strokeWidth="1.3" />
+
+        {/* 8: Softly rounded micro diamonds */}
+        {idx === 8 && (
+          <pattern id={id} width="14" height="14" patternUnits="userSpaceOnUse">
+            <rect
+              x="5.1"
+              y="5.1"
+              width="3.8"
+              height="3.8"
+              rx="0.9"
+              fill={color}
+              fillOpacity="0.82"
+              transform="rotate(45 7 7)"
+            />
+          </pattern>
+        )}
+
+        {/* 9: Open fine diamond lattice */}
+        {idx === 9 && (
+          <pattern id={id} width="14" height="14" patternUnits="userSpaceOnUse">
+            <polygon
+              points="7,2.2 11.8,7 7,11.8 2.2,7"
+              fill="none"
+              stroke={color}
+              strokeWidth="1.15"
+              strokeLinejoin="round"
+              strokeOpacity="0.85"
+            />
           </pattern>
         )}
       </defs>
