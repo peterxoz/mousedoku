@@ -324,10 +324,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const nextCombo = state.combo + 1;
       const nextBestCombo = Math.max(state.bestCombo, nextCombo);
       const basePts = DIFFICULTY_META[state.puzzle.difficulty].basePoints;
-      const earned = Math.round((basePts / state.puzzle.size) * (1 + (nextCombo - 1) * 0.25));
+      const earned = Math.round((basePts + state.puzzle.size * 22) * (1 + (nextCombo - 1) * 0.25));
       const solved = isBoardSolved(state.puzzle, nextCells);
       const flawlessBonus =
-        solved && state.mistakes === 0 && state.hintsUsed === 0 ? Math.round(basePts * 0.5) : 0;
+        solved && state.mistakes === 0 && state.hintsUsed === 0 ? Math.round(basePts * 2) : 0;
 
       return {
         ...state,

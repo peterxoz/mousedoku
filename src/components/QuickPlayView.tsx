@@ -31,10 +31,10 @@ export function QuickPlayView({
     <section className="panel-card" aria-label="Quick Play generator">
       <div className="panel-header">
         <div>
-          <h2 className="panel-title">Unlimited Random Boards</h2>
+          <h2 className="panel-title">Random Boards</h2>
           <p className="panel-desc">
-            Every board is freshly generated, verified for one unique logical solution, and never
-            repeats—not even rotated or flipped.
+            Freshly generated boards with one unique solution. Seen boards are tracked so you never
+            get repeats.
           </p>
         </div>
       </div>

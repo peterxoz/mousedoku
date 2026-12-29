@@ -226,6 +226,7 @@ export function useGameStore() {
         totalSolved: prev.stats.totalSolved + 1,
         flawlessSolved: prev.stats.flawlessSolved + (flawless ? 1 : 0),
         totalMicePlaced: prev.stats.totalMicePlaced + puzzle.size,
+        totalScore: (prev.stats.totalScore ?? 0) + score,
         solvedByDifficulty: {
           ...prev.stats.solvedByDifficulty,
           [puzzle.difficulty]: prev.stats.solvedByDifficulty[puzzle.difficulty] + 1,

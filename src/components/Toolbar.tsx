@@ -1,13 +1,13 @@
+import { getMouseById } from '../data/mice';
 import type { GameAction, GameState } from '../state/gameReducer';
 import type { UserSettings } from '../state/storage';
+import { DraftPencilIcon, ResetIcon } from './CheeseIcons';
 import {
-  DraftPencilIcon,
-  LightbulbIcon,
-  ResetIcon,
-  RevealSparkIcon,
-  SweepIcon,
-  UndoIcon,
-} from './CheeseIcons';
+  HelperBulbIcon,
+  HelperRevealIcon,
+  HelperSweepIcon,
+  HelperUndoIcon,
+} from './MousedokuArt';
 
 interface ToolbarProps {
   game: GameState;
@@ -18,72 +18,81 @@ interface ToolbarProps {
 
 export function Toolbar({ game, settings, dispatch, updateSettings }: ToolbarProps) {
   const disabled = game.status !== 'playing';
+  const equippedMouse = getMouseById(settings.equippedMouseId);
 
   return (
     <div className="toolbar-wrap">
-      <div className="toolbar-row">
+      {/* 4 iconic floating white circular helper buttons (exact Meowdoku layout, zero ads!) */}
+      <div className="circle-tools-row">
         <button
-          id="btn-undo"
+          id="btn-reveal"
           type="button"
-          className="tool-btn"
-          disabled={disabled || game.history.length === 0}
-          onClick={() => dispatch({ type: 'UNDO' })}
-          title="Undo last X mark or draft step"
-        >
-          <UndoIcon />
-          <span>Undo</span>
-        </button>
-
-        <button
-          id="btn-draft"
-          type="button"
-          className={`tool-btn ${game.isDraftMode ? 'tool-btn--active' : ''}`}
+          className="circle-tool"
           disabled={disabled}
-          onClick={() => dispatch({ type: 'TOGGLE_DRAFT_MODE' })}
-          title="Sketch tentative moves safely without risking cheese"
+          onClick={() => dispatch({ type: 'USE_CHEESE_REVEAL', autoX: settings.autoX })}
+          title="Place one guaranteed correct mouse"
+          aria-label="Reveal one mouse"
         >
-          <DraftPencilIcon />
-          <span>{game.isDraftMode ? 'Sketch On' : 'Sketch'}</span>
+          <span className="circle-tool-badge">∞</span>
+          <HelperRevealIcon mouse={equippedMouse} />
         </button>
 
         <button
           id="btn-hint"
           type="button"
-          className={`tool-btn ${game.activeHint ? 'tool-btn--active' : ''}`}
+          className={`circle-tool ${game.activeHint ? 'circle-tool--active' : ''}`}
           disabled={disabled}
           onClick={() => dispatch({ type: 'SHOW_SMART_HINT' })}
-          title="Explain the next pure-logic deduction"
+          title="Show the next logical deduction"
+          aria-label="Smart hint"
         >
-          <LightbulbIcon />
-          <span>Hint</span>
+          <span className="circle-tool-badge">∞</span>
+          <HelperBulbIcon />
         </button>
 
         <button
           id="btn-sweep"
           type="button"
-          className="tool-btn"
+          className="circle-tool"
           disabled={disabled}
           onClick={() => dispatch({ type: 'USE_WHISKER_SWEEP' })}
-          title="Cross out 3 impossible spots in the tightest region"
+          title="Cross out 3 impossible spots"
+          aria-label="Whisker sweep"
         >
-          <SweepIcon />
-          <span>Sweep ×3</span>
+          <span className="circle-tool-badge">×3</span>
+          <HelperSweepIcon />
         </button>
 
         <button
-          id="btn-reveal"
+          id="btn-undo"
           type="button"
-          className="tool-btn"
-          disabled={disabled}
-          onClick={() => dispatch({ type: 'USE_CHEESE_REVEAL', autoX: settings.autoX })}
-          title="Reveal one guaranteed correct mouse"
+          className="circle-tool"
+          disabled={disabled || game.history.length === 0}
+          onClick={() => dispatch({ type: 'UNDO' })}
+          title="Undo last X mark or sketch step"
+          aria-label="Undo"
         >
-          <RevealSparkIcon />
-          <span>Reveal</span>
+          {game.history.length > 0 && (
+            <span className="circle-tool-badge">{game.history.length}</span>
+          )}
+          <HelperUndoIcon />
         </button>
       </div>
 
+      {/* Subtle utility strip replacing the original app's ad banner */}
       <div className="toolbar-subrow">
+        <button
+          id="btn-draft"
+          type="button"
+          className={`pill-toggle ${game.isDraftMode ? 'pill-toggle--on' : ''}`}
+          disabled={disabled}
+          onClick={() => dispatch({ type: 'TOGGLE_DRAFT_MODE' })}
+          title="Test moves safely without risking cheese"
+        >
+          <DraftPencilIcon size={14} />
+          <span>{game.isDraftMode ? 'Sketch ON' : 'Sketch'}</span>
+        </button>
+
         <button
           id="btn-auto-x"
           type="button"
@@ -95,7 +104,7 @@ export function Toolbar({ game, settings, dispatch, updateSettings }: ToolbarPro
           <span>{settings.autoX ? 'ON' : 'OFF'}</span>
         </button>
 
-        {settings.inputMode === 'mode-toggle' ? (
+        {settings.inputMode === 'mode-toggle' && (
           <div className="input-mode-switch" role="group" aria-label="Tap action tool">
             <button
               id="btn-tool-x"
@@ -103,7 +112,7 @@ export function Toolbar({ game, settings, dispatch, updateSettings }: ToolbarPro
               className={`input-mode-btn ${settings.activeTool === 'x' ? 'input-mode-btn--active' : ''}`}
               onClick={() => updateSettings({ activeTool: 'x' })}
             >
-              Tap: X
+              X
             </button>
             <button
               id="btn-tool-mouse"
@@ -111,11 +120,9 @@ export function Toolbar({ game, settings, dispatch, updateSettings }: ToolbarPro
               className={`input-mode-btn ${settings.activeTool === 'mouse' ? 'input-mode-btn--active' : ''}`}
               onClick={() => updateSettings({ activeTool: 'mouse' })}
             >
-              Tap: Mouse
+              Mouse
             </button>
           </div>
-        ) : (
-          <span className="setting-sub">Tap/drag: X · Double-tap: Mouse</span>
         )}
 
         <button
@@ -123,9 +130,9 @@ export function Toolbar({ game, settings, dispatch, updateSettings }: ToolbarPro
           type="button"
           className="pill-toggle"
           onClick={() => dispatch({ type: 'RESET_BOARD', autoX: settings.autoX })}
-          title="Clear board and start fresh"
+          title="Restart this board"
         >
-          <ResetIcon size={15} />
+          <ResetIcon size={14} />
           <span>Reset</span>
         </button>
       </div>

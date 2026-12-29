@@ -1,4 +1,4 @@
-export type ThemeId = 'pantry' | 'meadow' | 'midnight' | 'colorblind';
+export type ThemeId = 'classic' | 'pantry' | 'midnight' | 'colorblind';
 
 export interface ThemePalette {
   id: ThemeId;
@@ -6,113 +6,110 @@ export interface ThemePalette {
   description: string;
   isDark: boolean;
   defaultPatterns: boolean;
-  /** 10 distinct region fill colors (indices 0..9) */
+  /** 10 distinct region tile colors (indices 0..9) */
   regionColors: readonly string[];
-  /** Distinct accent stroke/pattern ink over region cells */
+  /** Chunky X mark color drawn on top of tiles */
   xColor: string;
-  borderOuter: string;
-  borderRegion: string;
-  borderInner: string;
+  /** Color for optional accessibility patterns */
+  patternColor: string;
+  /** Board surface behind the rounded tile gaps */
+  boardBg: string;
 }
 
 export const THEME_PALETTES: Record<ThemeId, ThemePalette> = {
+  classic: {
+    id: 'classic',
+    name: 'Classic Cozy',
+    description: 'Vibrant matte tiles on warm cream — faithful to the original',
+    isDark: false,
+    defaultPatterns: false,
+    regionColors: [
+      '#4E9F9A', // Teal
+      '#566C9C', // Slate Indigo
+      '#FCAEC6', // Soft Pink
+      '#F0D46E', // Butter Yellow
+      '#8B6CC4', // Soft Violet
+      '#E29932', // Cheddar Orange
+      '#9D6D4D', // Cocoa Brown
+      '#C169AE', // Berry Orchid
+      '#84CE79', // Mint Green
+      '#6DC4EF', // Sky Blue
+    ],
+    xColor: '#FFFFFF',
+    patternColor: 'rgba(255, 255, 255, 0.55)',
+    boardBg: '#FFFFFF',
+  },
   pantry: {
     id: 'pantry',
-    name: 'Warm Pantry',
-    description: 'Cozy cream paper & warm pastel cheese hues',
+    name: 'Soft Pastel',
+    description: 'Gentle pastel cheese shades on warm cream',
     isDark: false,
     defaultPatterns: false,
     regionColors: [
-      '#FCE09B', // Honey Cheddar
-      '#C6E2B5', // Fresh Sage
-      '#B8DBF0', // Milk Sky
-      '#F8C3BE', // Berry Jam
-      '#DAC7EC', // Lavender Tea
-      '#FBD0A0', // Apricot Tart
-      '#B4E4D4', // Mint Leaf
-      '#F3DFB8', // Toasted Oat
-      '#C2CEF2', // Cornflower
-      '#F3C7DF', // Rosehip
+      '#F8D37B', // Honey Cheddar
+      '#A8D493', // Fresh Sage
+      '#8EC6E8', // Milk Sky
+      '#F3A69E', // Berry Jam
+      '#C2A8DF', // Lavender Tea
+      '#F6B778', // Apricot Tart
+      '#8DD2BE', // Mint Leaf
+      '#DFC394', // Toasted Oat
+      '#A2B3EA', // Cornflower
+      '#EAACCE', // Rosehip
     ],
-    xColor: '#6D523E',
-    borderOuter: '#3F2D20',
-    borderRegion: '#4A3628',
-    borderInner: 'rgba(74, 54, 40, 0.22)',
-  },
-  meadow: {
-    id: 'meadow',
-    name: 'Pastel Meadow',
-    description: 'Crisp sunlit botanical shades on soft linen',
-    isDark: false,
-    defaultPatterns: false,
-    regionColors: [
-      '#D6EBC1', // Clover Green
-      '#FBE59F', // Buttercup
-      '#BEE3EA', // Brook Blue
-      '#F7C9C0', // Poppy Petal
-      '#E2D1F0', // Wisteria
-      '#FCD5AA', // Marigold
-      '#BCE5CE', // Fern Mint
-      '#EADCC4', // Birch Sand
-      '#C7D7F5', // Morning Sky
-      '#F5CCE2', // Wild Rose
-    ],
-    xColor: '#485A4B',
-    borderOuter: '#2E3D31',
-    borderRegion: '#394A3D',
-    borderInner: 'rgba(57, 74, 61, 0.22)',
+    xColor: '#FFFFFF',
+    patternColor: 'rgba(74, 54, 40, 0.4)',
+    boardBg: '#FFFFFF',
   },
   midnight: {
     id: 'midnight',
     name: 'Midnight Burrow',
-    description: 'Warm low-glare dark wood & candlelit earth tones',
+    description: 'Low-glare dark cocoa with rich candlelit tiles',
     isDark: true,
     defaultPatterns: false,
     regionColors: [
-      '#6E572C', // Candle Cheddar
-      '#3B5942', // Moss Burrow
-      '#33526B', // Slate Brook
-      '#6E3E40', // Spiced Berry
-      '#584B3F', // Toasted Walnut
-      '#734E32', // Cinnamon
-      '#2E5A54', // Pine Teal
-      '#645B35', // Olive Gold
-      '#3E4F6B', // Dusk Blue
-      '#6B4254', // Plum Jam
+      '#3E8580', // Deep Teal
+      '#465B87', // Night Slate
+      '#BA6B85', // Dusty Rose
+      '#B89A3F', // Candle Gold
+      '#7258A4', // Twilight Violet
+      '#B57424', // Spiced Amber
+      '#7D553C', // Roasted Cocoa
+      '#9A508B', // Plum Berry
+      '#5A9B52', // Moss Green
+      '#468FB8', // Dusk Sky
     ],
-    xColor: '#EADBC8',
-    borderOuter: '#14100D',
-    borderRegion: '#1D1713',
-    borderInner: 'rgba(245, 232, 214, 0.16)',
+    xColor: '#FFF9F2',
+    patternColor: 'rgba(255, 249, 242, 0.45)',
+    boardBg: '#2C2420',
   },
   colorblind: {
     id: 'colorblind',
     name: 'Colorblind-Safe',
-    description: 'High-contrast Okabe-Ito palette with subtle region patterns',
+    description: 'High-contrast Okabe-Ito tiles with crisp geometric patterns',
     isDark: false,
     defaultPatterns: true,
     regionColors: [
-      '#F5D26B', // Clear Yellow
-      '#7CC4EB', // Sky Blue
-      '#EFA662', // Warm Orange
-      '#7FD1B2', // Bluish Green
-      '#E79DC2', // Soft Magenta
-      '#D9E592', // Pale Lime
-      '#B5BFE8', // Cool Steel
-      '#F3B79A', // Peach Vermilion
-      '#DCD6CC', // Warm Stone
-      '#9ADBE0', // Ice Cyan
+      '#E69F00', // Orange
+      '#56B4E9', // Sky Blue
+      '#009E73', // Bluish Green
+      '#D55E00', // Vermilion
+      '#CC79A7', // Reddish Purple
+      '#0072B2', // Blue
+      '#C7B638', // Warm Gold
+      '#8C6D46', // Earth Brown
+      '#7A8B99', // Slate Gray
+      '#4FA89B', // Seafoam
     ],
-    xColor: '#2B231C',
-    borderOuter: '#1F1812',
-    borderRegion: '#261E17',
-    borderInner: 'rgba(38, 30, 23, 0.26)',
+    xColor: '#FFFFFF',
+    patternColor: 'rgba(255, 255, 255, 0.6)',
+    boardBg: '#FFFFFF',
   },
 };
 
 export const THEME_LIST: ThemePalette[] = [
+  THEME_PALETTES.classic,
   THEME_PALETTES.pantry,
-  THEME_PALETTES.meadow,
   THEME_PALETTES.midnight,
   THEME_PALETTES.colorblind,
 ];

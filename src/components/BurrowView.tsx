@@ -15,10 +15,10 @@ export function BurrowView({ unlockedMice, settings, updateSettings }: BurrowVie
     <section className="panel-card" aria-label="Mouse Burrow collection">
       <div className="panel-header">
         <div>
-          <h2 className="panel-title">The Mouse Burrow</h2>
+          <h2 className="panel-title">Mouse Companions</h2>
           <p className="panel-desc">
-            {unlockedMice.length} / {MOUSE_COMPANIONS.length} companions met. Equip your favorite
-            mouse or turn on Variety Mix to seat a different friend in every region!
+            {unlockedMice.length} of {MOUSE_COMPANIONS.length} unlocked. Pick one to play with, or
+            turn on Variety Mix to seat a different mouse in each color.
           </p>
         </div>
       </div>

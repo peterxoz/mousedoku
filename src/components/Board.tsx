@@ -1,10 +1,12 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { getMouseById, type MouseCompanion } from '../data/mice';
 import { THEME_PALETTES } from '../data/palettes';
 import type { Coord } from '../engine/types';
 import type { GameAction, GameState } from '../state/gameReducer';
 import type { UserSettings } from '../state/storage';
+import { RegionProgressMouse } from './MousedokuArt';
 import { MouseSvg } from './MouseSvg';
+import { RegionPattern } from './RegionPattern';
 
 interface BoardProps {
   game: GameState;
@@ -14,75 +16,13 @@ interface BoardProps {
   dispatch: (action: GameAction) => void;
 }
 
-function RegionPattern({ regionIdx, color }: { regionIdx: number; color: string }) {
-  const id = `pat-reg-${regionIdx}`;
-  return (
-    <svg className="cell-pattern" aria-hidden="true">
-      <defs>
-        {regionIdx === 0 && (
-          <pattern id={id} width="10" height="10" patternUnits="userSpaceOnUse">
-            <circle cx="5" cy="5" r="1.5" fill={color} />
-          </pattern>
-        )}
-        {regionIdx === 1 && (
-          <pattern id={id} width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <line x1="0" y1="0" x2="0" y2="8" stroke={color} strokeWidth="2" />
-          </pattern>
-        )}
-        {regionIdx === 2 && (
-          <pattern id={id} width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
-            <line x1="0" y1="0" x2="0" y2="8" stroke={color} strokeWidth="2" />
-          </pattern>
-        )}
-        {regionIdx === 3 && (
-          <pattern id={id} width="10" height="10" patternUnits="userSpaceOnUse">
-            <path d="M0 5 H10 M5 0 V10" stroke={color} strokeWidth="1.2" />
-          </pattern>
-        )}
-        {regionIdx === 4 && (
-          <pattern id={id} width="12" height="12" patternUnits="userSpaceOnUse">
-            <circle cx="6" cy="6" r="3" fill="none" stroke={color} strokeWidth="1.3" />
-          </pattern>
-        )}
-        {regionIdx === 5 && (
-          <pattern id={id} width="10" height="10" patternUnits="userSpaceOnUse">
-            <path d="M0 10 L5 0 L10 10" fill="none" stroke={color} strokeWidth="1.3" />
-          </pattern>
-        )}
-        {regionIdx === 6 && (
-          <pattern id={id} width="8" height="8" patternUnits="userSpaceOnUse">
-            <line x1="0" y1="4" x2="8" y2="4" stroke={color} strokeWidth="1.6" />
-          </pattern>
-        )}
-        {regionIdx === 7 && (
-          <pattern id={id} width="8" height="8" patternUnits="userSpaceOnUse">
-            <line x1="4" y1="0" x2="4" y2="8" stroke={color} strokeWidth="1.6" />
-          </pattern>
-        )}
-        {regionIdx === 8 && (
-          <pattern id={id} width="10" height="10" patternUnits="userSpaceOnUse">
-            <rect x="3" y="3" width="4" height="4" fill={color} />
-          </pattern>
-        )}
-        {regionIdx === 9 && (
-          <pattern id={id} width="12" height="12" patternUnits="userSpaceOnUse">
-            <polygon points="6,1 11,6 6,11 1,6" fill="none" stroke={color} strokeWidth="1.3" />
-          </pattern>
-        )}
-      </defs>
-      <rect width="100%" height="100%" fill={`url(#${id})`} />
-    </svg>
-  );
-}
-
 export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: BoardProps) {
   const { puzzle, cells, draft, isDraftMode, activeHint, lastError, lastPlacedCell, lastAutoXCells } =
     game;
   const n = puzzle.size;
-  const palette = THEME_PALETTES[settings.theme];
+  const palette = THEME_PALETTES[settings.theme] ?? THEME_PALETTES.classic;
   const equippedMouse = getMouseById(settings.equippedMouseId);
 
-  // Drag / swipe X state
   const dragRef = useRef<{
     active: boolean;
     pointerId: number;
@@ -95,8 +35,6 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
   const [dragPreview, setDragPreview] = useState<{ keys: Set<string>; target: 'x' | 'empty' } | null>(
     null,
   );
-
-  // Double-tap tracker (for Meowdoku classic double-tap-to-place)
   const lastTapRef = useRef<{ row: number; col: number; time: number } | null>(null);
 
   const getMouseForRegion = useCallback(
@@ -109,6 +47,25 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
     [equippedMouse, settings.varietyMix, unlockedMice],
   );
 
+  // Track which colored regions have their mouse placed (solved regions move to front, matching Meowdoku)
+  const regionProgress = useMemo(() => {
+    const solvedRegs = new Set<number>();
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        if (cells[r][c] === 'mouse') {
+          solvedRegs.add(puzzle.regions[r][c]);
+        }
+      }
+    }
+    const items = Array.from({ length: n }, (_, reg) => ({
+      reg,
+      solved: solvedRegs.has(reg),
+      color: palette.regionColors[reg % palette.regionColors.length],
+    }));
+    items.sort((a, b) => Number(b.solved) - Number(a.solved) || a.reg - b.reg);
+    return items;
+  }, [cells, n, palette.regionColors, puzzle.regions]);
+
   const commitSingleTap = useCallback(
     (row: number, col: number) => {
       if (game.status !== 'playing') return;
@@ -117,21 +74,19 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
       if (isDraftMode) {
         const cur = draft[row][col];
         if (settings.inputMode === 'mode-toggle') {
-          if (settings.activeTool === 'mouse') {
-            dispatch({
-              type: 'DRAFT_SET_CELL',
-              row,
-              col,
-              value: cur === 'mouse' ? 'none' : 'mouse',
-            });
-          } else {
-            dispatch({
-              type: 'DRAFT_SET_CELL',
-              row,
-              col,
-              value: cur === 'x' ? 'none' : 'x',
-            });
-          }
+          dispatch({
+            type: 'DRAFT_SET_CELL',
+            row,
+            col,
+            value:
+              settings.activeTool === 'mouse'
+                ? cur === 'mouse'
+                  ? 'none'
+                  : 'mouse'
+                : cur === 'x'
+                  ? 'none'
+                  : 'x',
+          });
         } else {
           const now = Date.now();
           const prev = lastTapRef.current;
@@ -171,7 +126,6 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
         return;
       }
 
-      // Classic Meowdoku input: single-tap marks X, quick double-tap commits Mouse!
       const now = Date.now();
       const prev = lastTapRef.current;
       if (prev && prev.row === row && prev.col === col && now - prev.time < 340) {
@@ -202,13 +156,12 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
   );
 
   const handlePointerDown = (row: number, col: number, e: React.PointerEvent<HTMLButtonElement>) => {
-    if (e.button === 2) return; // handled by contextMenu
+    if (e.button === 2) return;
     if (game.status !== 'playing') return;
     if (cells[row][col] === 'mouse') return;
 
     const canDragX =
-      !isDraftMode &&
-      (settings.inputMode === 'double-tap' || settings.activeTool === 'x');
+      !isDraftMode && (settings.inputMode === 'double-tap' || settings.activeTool === 'x');
 
     if (!canDragX) {
       commitSingleTap(row, col);
@@ -345,184 +298,175 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
   const autoXSet = new Set(lastAutoXCells.map((c) => `${c.row},${c.col}`));
   const starterSet = new Set(puzzle.starterCells.map((c) => `${c.row},${c.col}`));
 
+  const tileGap = n >= 9 ? 2.5 : n >= 7 ? 3 : 4;
+  const tileRadius = n >= 9 ? 5 : n >= 7 ? 6 : 8;
+
   return (
     <div
-      className="board-wrap"
+      className="board-shell"
       onPointerMove={handleBoardPointerMove}
       onPointerUp={finishDrag}
       onPointerCancel={finishDrag}
       onPointerLeave={finishDrag}
     >
-      <div
-        id="mousedoku-board"
-        className="board-grid"
-        role="grid"
-        aria-label={`Mousedoku ${n} by ${n} puzzle board`}
-        style={{
-          gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`,
-          gridTemplateRows: `repeat(${n}, minmax(0, 1fr))`,
-        }}
-      >
-        {puzzle.regions.map((rowRegs, r) =>
-          rowRegs.map((reg, c) => {
-            const key = `${r},${c}`;
-            let displayCell = cells[r][c];
-            if (dragPreview && dragPreview.keys.has(key) && displayCell !== 'mouse') {
-              displayCell = dragPreview.target;
-            }
-            const draftVal = draft[r][c];
-
-            const topDiff = r > 0 && puzzle.regions[r - 1][c] !== reg;
-            const bottomDiff = r < n - 1 && puzzle.regions[r + 1][c] !== reg;
-            const leftDiff = c > 0 && puzzle.regions[r][c - 1] !== reg;
-            const rightDiff = c < n - 1 && puzzle.regions[r][c + 1] !== reg;
-
-            const isErrorCell = lastError?.cell.row === r && lastError?.cell.col === c;
-            const isConflictCell = conflictSet.has(key);
-            const isHintTarget = hintTargetSet.has(key);
-            const isHintHighlight = hintHighlightSet.has(key) && !isHintTarget;
-            const isJustPlaced =
-              lastPlacedCell?.row === r && lastPlacedCell?.col === c && displayCell === 'mouse';
-            const isAutoX = autoXSet.has(key) && displayCell === 'x';
-            const isStarter = starterSet.has(key);
-
-            const classNames = [
-              'board-cell',
-              isErrorCell ? 'board-cell--error' : '',
-              isConflictCell ? 'board-cell--conflict' : '',
-              isHintTarget ? 'board-cell--hint-target' : '',
-              isHintHighlight ? 'board-cell--hint-highlight' : '',
-              isStarter ? 'board-cell--starter' : '',
-            ]
-              .filter(Boolean)
-              .join(' ');
-
-            return (
-              <button
-                key={key}
-                type="button"
-                role="gridcell"
-                data-cell-row={r}
-                data-cell-col={c}
-                data-region={reg}
-                className={classNames}
-                aria-label={`Row ${r + 1}, Column ${c + 1}, Region ${reg + 1}, ${
-                  displayCell === 'mouse'
-                    ? 'mouse placed'
-                    : displayCell === 'x'
-                      ? 'marked X'
-                      : 'empty'
-                }`}
-                style={{
-                  backgroundColor: palette.regionColors[reg % palette.regionColors.length],
-                  borderTop:
-                    r === 0
-                      ? 'none'
-                      : topDiff
-                        ? `2.5px solid ${palette.borderRegion}`
-                        : `1px solid ${palette.borderInner}`,
-                  borderLeft:
-                    c === 0
-                      ? 'none'
-                      : leftDiff
-                        ? `2.5px solid ${palette.borderRegion}`
-                        : `1px solid ${palette.borderInner}`,
-                  borderRight:
-                    c === n - 1
-                      ? 'none'
-                      : rightDiff
-                        ? `1px solid ${palette.borderRegion}`
-                        : 'none',
-                  borderBottom:
-                    r === n - 1
-                      ? 'none'
-                      : bottomDiff
-                        ? `1px solid ${palette.borderRegion}`
-                        : 'none',
-                }}
-                onPointerDown={(e) => handlePointerDown(r, c, e)}
-                onContextMenu={(e) => handleContextMenu(r, c, e)}
-                onKeyDown={(e) => handleKeyDown(r, c, e)}
-              >
-                {settings.showPatterns && (
-                  <RegionPattern regionIdx={reg % 10} color={palette.xColor} />
-                )}
-
-                {displayCell === 'mouse' && (
-                  <MouseSvg
-                    mouse={getMouseForRegion(reg)}
-                    justPlaced={isJustPlaced}
-                    celebrate={game.status === 'won'}
-                  />
-                )}
-
-                {displayCell === 'x' && (
-                  <svg
-                    viewBox="0 0 24 24"
-                    className={`cell-x ${isAutoX ? 'cell-x--auto' : ''}`}
-                    aria-hidden="true"
-                  >
-                    <line
-                      x1="5"
-                      y1="5"
-                      x2="19"
-                      y2="19"
-                      stroke={palette.xColor}
-                      strokeWidth="2.8"
-                      strokeLinecap="round"
-                    />
-                    <line
-                      x1="19"
-                      y1="5"
-                      x2="5"
-                      y2="19"
-                      stroke={palette.xColor}
-                      strokeWidth="2.8"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                )}
-
-                {displayCell === 'empty' && draftVal === 'x' && (
-                  <svg viewBox="0 0 24 24" className="cell-x cell-x--draft" aria-hidden="true">
-                    <line
-                      x1="5"
-                      y1="5"
-                      x2="19"
-                      y2="19"
-                      stroke={palette.xColor}
-                      strokeWidth="2.4"
-                      strokeLinecap="round"
-                    />
-                    <line
-                      x1="19"
-                      y1="5"
-                      x2="5"
-                      y2="19"
-                      stroke={palette.xColor}
-                      strokeWidth="2.4"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                )}
-
-                {displayCell === 'empty' && draftVal === 'mouse' && (
-                  <MouseSvg mouse={getMouseForRegion(reg)} draft />
-                )}
-              </button>
-            );
-          }),
-        )}
+      {/* Docked top white tab showing one colored mouse head per region */}
+      <div className="region-tray" aria-label="Color regions progress">
+        {regionProgress.map((item) => (
+          <RegionProgressMouse
+            key={item.reg}
+            color={item.color}
+            solved={item.solved}
+            mouse={getMouseForRegion(item.reg)}
+          />
+        ))}
       </div>
 
-      {isGenerating && (
-        <div className="board-loading-overlay" role="status" aria-live="polite">
-          <div style={{ width: 54, height: 54 }}>
-            <MouseSvg mouse={equippedMouse} celebrate />
-          </div>
-          <span>Crafting a fresh cheese board…</span>
+      {/* Crisp white rounded board card with soft rounded tiles */}
+      <div className="board-card" style={{ backgroundColor: palette.boardBg }}>
+        <div
+          id="mousedoku-board"
+          className="board-grid"
+          role="grid"
+          aria-label={`Mousedoku ${n} by ${n} puzzle board`}
+          style={{
+            gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`,
+            gridTemplateRows: `repeat(${n}, minmax(0, 1fr))`,
+            gap: `${tileGap}px`,
+          }}
+        >
+          {puzzle.regions.map((rowRegs, r) =>
+            rowRegs.map((reg, c) => {
+              const key = `${r},${c}`;
+              let displayCell = cells[r][c];
+              if (dragPreview && dragPreview.keys.has(key) && displayCell !== 'mouse') {
+                displayCell = dragPreview.target;
+              }
+              const draftVal = draft[r][c];
+
+              const isErrorCell = lastError?.cell.row === r && lastError?.cell.col === c;
+              const isConflictCell = conflictSet.has(key);
+              const isHintTarget = hintTargetSet.has(key);
+              const isHintHighlight = hintHighlightSet.has(key) && !isHintTarget;
+              const isJustPlaced =
+                lastPlacedCell?.row === r && lastPlacedCell?.col === c && displayCell === 'mouse';
+              const isAutoX = autoXSet.has(key) && displayCell === 'x';
+              const isStarter = starterSet.has(key);
+
+              const classNames = [
+                'board-cell',
+                isErrorCell ? 'board-cell--error' : '',
+                isConflictCell ? 'board-cell--conflict' : '',
+                isHintTarget ? 'board-cell--hint-target' : '',
+                isHintHighlight ? 'board-cell--hint-highlight' : '',
+                isStarter ? 'board-cell--starter' : '',
+              ]
+                .filter(Boolean)
+                .join(' ');
+
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  role="gridcell"
+                  data-cell-row={r}
+                  data-cell-col={c}
+                  data-region={reg}
+                  className={classNames}
+                  aria-label={`Row ${r + 1}, Column ${c + 1}, Region ${reg + 1}, ${
+                    displayCell === 'mouse'
+                      ? 'mouse placed'
+                      : displayCell === 'x'
+                        ? 'marked X'
+                        : 'empty'
+                  }`}
+                  style={{
+                    backgroundColor: palette.regionColors[reg % palette.regionColors.length],
+                    borderRadius: `${tileRadius}px`,
+                  }}
+                  onPointerDown={(e) => handlePointerDown(r, c, e)}
+                  onContextMenu={(e) => handleContextMenu(r, c, e)}
+                  onKeyDown={(e) => handleKeyDown(r, c, e)}
+                >
+                  {settings.showPatterns && (
+                    <RegionPattern regionIdx={reg % 10} color={palette.patternColor} />
+                  )}
+
+                  {displayCell === 'mouse' && (
+                    <MouseSvg
+                      mouse={getMouseForRegion(reg)}
+                      justPlaced={isJustPlaced}
+                      celebrate={game.status === 'won'}
+                    />
+                  )}
+
+                  {displayCell === 'x' && (
+                    <svg
+                      viewBox="0 0 24 24"
+                      className={`cell-x ${isAutoX ? 'cell-x--auto' : ''}`}
+                      aria-hidden="true"
+                    >
+                      <line
+                        x1="6"
+                        y1="6"
+                        x2="18"
+                        y2="18"
+                        stroke={palette.xColor}
+                        strokeWidth="4.4"
+                        strokeLinecap="round"
+                      />
+                      <line
+                        x1="18"
+                        y1="6"
+                        x2="6"
+                        y2="18"
+                        stroke={palette.xColor}
+                        strokeWidth="4.4"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                  )}
+
+                  {displayCell === 'empty' && draftVal === 'x' && (
+                    <svg viewBox="0 0 24 24" className="cell-x cell-x--draft" aria-hidden="true">
+                      <line
+                        x1="6"
+                        y1="6"
+                        x2="18"
+                        y2="18"
+                        stroke={palette.xColor}
+                        strokeWidth="3.2"
+                        strokeLinecap="round"
+                      />
+                      <line
+                        x1="18"
+                        y1="6"
+                        x2="6"
+                        y2="18"
+                        stroke={palette.xColor}
+                        strokeWidth="3.2"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                  )}
+
+                  {displayCell === 'empty' && draftVal === 'mouse' && (
+                    <MouseSvg mouse={getMouseForRegion(reg)} draft />
+                  )}
+                </button>
+              );
+            }),
+          )}
         </div>
-      )}
+
+        {isGenerating && (
+          <div className="board-loading-overlay" role="status" aria-live="polite">
+            <div style={{ width: 52, height: 52 }}>
+              <MouseSvg mouse={equippedMouse} celebrate />
+            </div>
+            <span>Setting up your board…</span>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

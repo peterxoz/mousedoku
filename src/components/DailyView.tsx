@@ -57,10 +57,10 @@ export function DailyView({
     <section className="panel-card" aria-label="Daily Challenge">
       <div className="panel-header">
         <div>
-          <h2 className="panel-title">Daily Cheese Challenge</h2>
+          <h2 className="panel-title">Daily Challenge</h2>
           <p className="panel-desc">
-            Everyone gets the exact same board each day — compare times with your dad with zero
-            accounts needed!
+            Everyone gets the same board each day. Compare times with your dad with no account
+            needed.
           </p>
         </div>
       </div>

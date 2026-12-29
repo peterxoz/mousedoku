@@ -37,6 +37,7 @@ export interface PlayerStats {
   totalSolved: number;
   flawlessSolved: number;
   totalMicePlaced: number;
+  totalScore: number;
   solvedByDifficulty: Record<Difficulty, number>;
   bestTimeByDifficulty: Partial<Record<Difficulty, number>>;
   currentDailyStreak: number;
@@ -64,14 +65,14 @@ const MAX_STORED_FINGERPRINTS = 5000;
 
 export function createDefaultSettings(): UserSettings {
   return {
-    theme: 'pantry',
+    theme: 'classic',
     showPatterns: false,
     autoX: true,
     inputMode: 'double-tap',
     activeTool: 'x',
     soundEnabled: true,
     zenMode: false,
-    showTimer: true,
+    showTimer: false,
     equippedMouseId: 'pip',
     varietyMix: false,
   };
@@ -82,6 +83,7 @@ export function createDefaultStats(): PlayerStats {
     totalSolved: 0,
     flawlessSolved: 0,
     totalMicePlaced: 0,
+    totalScore: 0,
     solvedByDifficulty: {
       easy: 0,
       medium: 0,
@@ -120,13 +122,18 @@ export function loadPersistedData(storage: Pick<Storage, 'getItem'> | null = get
     if (!parsed || typeof parsed !== 'object' || parsed.version !== 1) {
       return defaults;
     }
+    const loadedSettings = {
+      ...defaults.settings,
+      ...(parsed.settings ?? {}),
+    };
+    const validThemes = new Set(['classic', 'pantry', 'midnight', 'colorblind']);
+    if (!validThemes.has(loadedSettings.theme)) {
+      loadedSettings.theme = 'classic';
+    }
     return {
       ...defaults,
       ...parsed,
-      settings: {
-        ...defaults.settings,
-        ...(parsed.settings ?? {}),
-      },
+      settings: loadedSettings,
       stats: {
         ...defaults.stats,
         ...(parsed.stats ?? {}),
