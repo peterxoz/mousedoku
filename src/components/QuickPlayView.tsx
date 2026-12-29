@@ -1,12 +1,14 @@
 import { useState } from 'react';
+import { soundEngine } from '../audio/soundEngine';
 import { DIFFICULTY_META, type Difficulty } from '../engine/types';
 import type { PlayerStats } from '../state/storage';
+import { CheeseWedgeIcon } from './CheeseIcons';
 
 interface QuickPlayViewProps {
   stats: PlayerStats;
   seenRandomCount: number;
   isGenerating: boolean;
-  onStartQuickPlay: (difficulty: Difficulty, size: number) => void;
+  onStartQuickPlay: (difficulty: Difficulty, size: number, goldenChallenge?: boolean) => void;
 }
 
 const DIFF_ORDER: Difficulty[] = ['easy', 'medium', 'hard', 'impossible'];
@@ -19,8 +21,10 @@ export function QuickPlayView({
 }: QuickPlayViewProps) {
   const [selectedDiff, setSelectedDiff] = useState<Difficulty>('medium');
   const [selectedSize, setSelectedSize] = useState<number>(DIFFICULTY_META.medium.defaultSize);
+  const [goldenMode, setGoldenMode] = useState<boolean>(false);
 
   const handleSelectDiff = (diff: Difficulty) => {
+    soundEngine.playButtonTap();
     setSelectedDiff(diff);
     setSelectedSize(DIFFICULTY_META[diff].defaultSize);
   };
@@ -38,6 +42,30 @@ export function QuickPlayView({
           </p>
         </div>
       </div>
+
+      {/* Golden Cheese Challenge Mode Card (photo-6.png) */}
+      <button
+        id="toggle-golden-challenge"
+        type="button"
+        className={`golden-mode-card ${goldenMode ? 'golden-mode-card--active' : ''}`}
+        onClick={() => {
+          soundEngine.playButtonTap();
+          setGoldenMode((v) => !v);
+        }}
+        aria-pressed={goldenMode}
+      >
+        <div className="golden-mode-left">
+          <CheeseWedgeIcon filled size={30} />
+          <div>
+            <div className="golden-mode-title">Golden Cheese Challenge</div>
+            <div className="golden-mode-sub">1 Cheese life · 2× Score · +3 ★ League bonus</div>
+          </div>
+        </div>
+        <span className={`mini-pill-switch ${goldenMode ? 'mini-pill-switch--on' : ''}`}>
+          <span className="mini-pill-knob" />
+          <span className="mini-pill-text">{goldenMode ? 'ON' : 'OFF'}</span>
+        </span>
+      </button>
 
       <div className="diff-grid">
         {DIFF_ORDER.map((diff) => {
@@ -79,7 +107,10 @@ export function QuickPlayView({
               id={`quick-size-${sz}`}
               type="button"
               className={`size-chip ${selectedSize === sz ? 'size-chip--active' : ''}`}
-              onClick={() => setSelectedSize(sz)}
+              onClick={() => {
+                soundEngine.playButtonTap();
+                setSelectedSize(sz);
+              }}
             >
               {sz}×{sz} ({sz} mice)
             </button>
@@ -94,11 +125,18 @@ export function QuickPlayView({
         <button
           id="btn-start-quick"
           type="button"
-          className="btn btn--primary"
+          className={`btn ${goldenMode ? 'btn--golden' : 'btn--primary'}`}
           disabled={isGenerating}
-          onClick={() => onStartQuickPlay(selectedDiff, selectedSize)}
+          onClick={() => {
+            soundEngine.playButtonTap();
+            onStartQuickPlay(selectedDiff, selectedSize, goldenMode);
+          }}
         >
-          {isGenerating ? 'Crafting Board…' : `Play ${meta.label} ${selectedSize}×${selectedSize}`}
+          {isGenerating
+            ? 'Crafting Board…'
+            : goldenMode
+              ? `Golden ${meta.label} ${selectedSize}×${selectedSize}`
+              : `Play ${meta.label} ${selectedSize}×${selectedSize}`}
         </button>
       </div>
     </section>

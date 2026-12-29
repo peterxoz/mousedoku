@@ -38,10 +38,20 @@ export function useGameStore() {
 
   const [game, dispatch] = useReducer(gameReducer, initialGameState);
 
-  // Sync sound engine with setting
+  // Sync sound, music, voice, and haptics settings with audio engine
   useEffect(() => {
-    soundEngine.setEnabled(persisted.settings.soundEnabled);
-  }, [persisted.settings.soundEnabled]);
+    soundEngine.configure({
+      sfxEnabled: persisted.settings.soundEnabled,
+      musicEnabled: persisted.settings.musicEnabled,
+      voiceEnabled: persisted.settings.voiceEnabled,
+      hapticsEnabled: persisted.settings.hapticsEnabled,
+    });
+  }, [
+    persisted.settings.soundEnabled,
+    persisted.settings.musicEnabled,
+    persisted.settings.voiceEnabled,
+    persisted.settings.hapticsEnabled,
+  ]);
 
   // Play sound effects on reducer event transitions
   const lastSoundSeqRef = useRef(game.eventSeq);
@@ -222,12 +232,17 @@ export function useGameStore() {
       };
       const prevUnlockedIds = new Set(getUnlockedMice(prevUnlockView).map((m) => m.id));
 
+      const starsEarned =
+        (game.goldenChallenge ? 3 : puzzle.difficulty === 'impossible' ? 3 : puzzle.difficulty === 'hard' ? 2 : 1) +
+        (flawless ? 1 : 0);
+
       const nextStats = {
         ...prev.stats,
         totalSolved: prev.stats.totalSolved + 1,
         flawlessSolved: prev.stats.flawlessSolved + (flawless ? 1 : 0),
         totalMicePlaced: prev.stats.totalMicePlaced + puzzle.size,
         totalScore: (prev.stats.totalScore ?? 0) + score,
+        leagueStars: (prev.stats.leagueStars ?? 0) + starsEarned,
         solvedByDifficulty: {
           ...prev.stats.solvedByDifficulty,
           [puzzle.difficulty]: prev.stats.solvedByDifficulty[puzzle.difficulty] + 1,
@@ -305,17 +320,25 @@ export function useGameStore() {
     });
   }, [game]);
 
-  // Actions exposed to UI
   const updateSettings = useCallback((patch: Partial<UserSettings>) => {
     setPersisted((prev) => {
       const nextSettings: UserSettings = { ...prev.settings, ...patch };
-      // If theme switched to colorblind, auto-enable patterns unless explicitly set
       if (patch.theme && patch.showPatterns === undefined) {
         nextSettings.showPatterns = THEME_PALETTES[patch.theme].defaultPatterns;
       }
       return { ...prev, settings: nextSettings };
     });
   }, []);
+
+  const updateProfile = useCallback(
+    (patch: Partial<PersistedData['profile']>) => {
+      setPersisted((prev) => ({
+        ...prev,
+        profile: { ...prev.profile, ...patch },
+      }));
+    },
+    [],
+  );
 
   const markTutorialSeen = useCallback(() => {
     setPersisted((prev) => (prev.tutorialSeen ? prev : { ...prev, tutorialSeen: true }));
@@ -330,7 +353,6 @@ export function useGameStore() {
         dispatch({ type: 'LOAD_PUZZLE', puzzle, autoX: persisted.settings.autoX });
         return;
       }
-      // Unlimited campaign levels 251+: generate off main thread if possible
       setIsGenerating(true);
       try {
         const exclude = getExcludedFingerprints();
@@ -361,7 +383,7 @@ export function useGameStore() {
   );
 
   const startQuickPlay = useCallback(
-    async (difficulty: Difficulty, requestedSize?: number) => {
+    async (difficulty: Difficulty, requestedSize?: number, goldenChallenge = false) => {
       setNewlyUnlockedMice([]);
       setMode('quick');
       const size = requestedSize ?? DIFFICULTY_META[difficulty].defaultSize;
@@ -373,7 +395,12 @@ export function useGameStore() {
       if (buffered && !excludeSet.has(buffered.fingerprint)) {
         bufferRef.current.delete(key);
         rememberFingerprint(buffered.fingerprint);
-        dispatch({ type: 'LOAD_PUZZLE', puzzle: buffered, autoX: persisted.settings.autoX });
+        dispatch({
+          type: 'LOAD_PUZZLE',
+          puzzle: buffered,
+          autoX: persisted.settings.autoX,
+          goldenChallenge,
+        });
         prewarmQuickBuffer(difficulty, size, [buffered.fingerprint]);
         return;
       }
@@ -382,7 +409,12 @@ export function useGameStore() {
       try {
         const puzzle = await requestQuickPuzzleAsync(difficulty, size, exclude);
         rememberFingerprint(puzzle.fingerprint);
-        dispatch({ type: 'LOAD_PUZZLE', puzzle, autoX: persisted.settings.autoX });
+        dispatch({
+          type: 'LOAD_PUZZLE',
+          puzzle,
+          autoX: persisted.settings.autoX,
+          goldenChallenge,
+        });
         prewarmQuickBuffer(difficulty, size, [puzzle.fingerprint]);
       } finally {
         setIsGenerating(false);
@@ -438,6 +470,7 @@ export function useGameStore() {
 
   return {
     persisted,
+    profile: persisted.profile,
     settings: persisted.settings,
     stats: persisted.stats,
     mode,
@@ -448,6 +481,7 @@ export function useGameStore() {
     clearNewlyUnlocked: () => setNewlyUnlockedMice([]),
     dispatchGame,
     updateSettings,
+    updateProfile,
     markTutorialSeen,
     startCampaignLevel,
     startQuickPlay,

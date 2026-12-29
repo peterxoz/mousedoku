@@ -1,23 +1,25 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { soundEngine } from '../audio/soundEngine';
 import type { MouseCompanion } from '../data/mice';
-import { CheeseWedgeIcon, SettingsIcon } from './CheeseIcons';
+import type { PlayerProfile } from '../state/storage';
+import { SettingsIcon } from './CheeseIcons';
 import { MousedokuLogo, PodiumBadgeSvg, StandingMouseMascot } from './MousedokuArt';
-import { MouseSvg } from './MouseSvg';
+import { FramedAvatar, StreakEmblemSvg } from './ProfileAvatars';
 
 interface HomeViewProps {
+  profile: PlayerProfile;
   nextCampaignLevel: number;
-  totalScore: number;
-  unlockedCount: number;
-  totalMiceCount: number;
+  currentDailyStreak: number;
   equippedMouse: MouseCompanion;
   todayDailyDone: boolean;
   onPlayCampaign: () => void;
   onPlayDaily: () => void;
+  onOpenProfile: () => void;
+  onOpenStreak: () => void;
+  onOpenLeague: () => void;
   onOpenLevels: () => void;
   onOpenQuickPlay: () => void;
   onOpenBurrow: () => void;
-  onOpenStats: () => void;
   onOpenSettings: () => void;
 }
 
@@ -41,18 +43,19 @@ function getCountdownToMidnight(): string {
 }
 
 export function HomeView({
+  profile,
   nextCampaignLevel,
-  totalScore,
-  unlockedCount,
-  totalMiceCount,
+  currentDailyStreak,
   equippedMouse,
   todayDailyDone,
   onPlayCampaign,
   onPlayDaily,
+  onOpenProfile,
+  onOpenStreak,
+  onOpenLeague,
   onOpenLevels,
   onOpenQuickPlay,
   onOpenBurrow,
-  onOpenStats,
   onOpenSettings,
 }: HomeViewProps) {
   const [countdown, setCountdown] = useState<string>(() => getCountdownToMidnight());
@@ -77,30 +80,34 @@ export function HomeView({
 
   return (
     <div className="home-screen screen-enter">
-      {/* Top Bar: Framed Burrow Avatar · Floating Score Pill · Settings Circle */}
+      {/* Top Bar: Framed Profile Avatar · Floating Streak Pill · Settings Circle */}
       <header className="home-topbar home-rise" style={{ '--rise-delay': '0ms' } as CSSProperties}>
         <button
-          id="btn-burrow"
+          id="btn-profile"
           type="button"
-          className="avatar-frame-btn"
-          onClick={tapThen(onOpenBurrow)}
-          aria-label={`Mouse Burrow: ${unlockedCount} of ${totalMiceCount} companions unlocked`}
-          title="Open Mouse Burrow"
+          className="home-profile-btn"
+          onClick={tapThen(onOpenProfile)}
+          aria-label={`Profile: ${profile.name}, Level ${nextCampaignLevel}`}
+          title="Open Profile & Avatar"
         >
-          <span className="avatar-level-tag">{unlockedCount}</span>
-          <MouseSvg mouse={equippedMouse} className="avatar-mouse" />
+          <FramedAvatar
+            avatarId={profile.avatarId}
+            frameId={profile.frameId}
+            levelBadge={nextCampaignLevel}
+            size={50}
+          />
         </button>
 
         <button
-          id="btn-stats"
+          id="btn-home-streak"
           type="button"
-          className="score-pill-btn"
-          onClick={tapThen(onOpenStats)}
-          aria-label={`Total score ${totalScore}. Open stats and backup`}
-          title="Stats & Backup"
+          className="score-pill-btn streak-pill-btn"
+          onClick={tapThen(onOpenStreak)}
+          aria-label={`Daily streak ${currentDailyStreak}. Open Daily Streak`}
+          title="Daily Streak & Archive"
         >
-          <CheeseWedgeIcon filled size={20} />
-          <span>{totalScore.toLocaleString()}</span>
+          <StreakEmblemSvg size={24} />
+          <span>{currentDailyStreak}</span>
         </button>
 
         <button
@@ -121,18 +128,18 @@ export function HomeView({
         <MousedokuLogo className="home-logo-svg" />
       </div>
 
-      {/* Interactive Standing Mouse Mascot + Left Podium Badge */}
+      {/* Interactive Standing Mouse Mascot + Left Mouse League Podium */}
       <div className="home-mascot-stage home-rise" style={{ '--rise-delay': '110ms' } as CSSProperties}>
         <button
-          id="btn-home-podium"
+          id="btn-home-league"
           type="button"
           className="home-podium-btn"
-          onClick={tapThen(onOpenLevels)}
-          title="Browse all 250+ levels"
-          aria-label="Browse campaign levels"
+          onClick={tapThen(onOpenLeague)}
+          title="Open Mouse League"
+          aria-label="Open Mouse League leaderboard"
         >
           <PodiumBadgeSvg />
-          <span className="podium-timer">250+ Lv</span>
+          <span className="podium-timer">{countdown}</span>
         </button>
 
         <button
@@ -191,14 +198,14 @@ export function HomeView({
           </span>
         </div>
 
-        <div className="home-secondary-row">
+        <div className="home-secondary-row home-secondary-row--three">
           <button
             id="btn-home-random"
             type="button"
             className="soft-pill-btn"
             onClick={tapThen(onOpenQuickPlay)}
           >
-            Random Mode
+            Random
           </button>
           <button
             id="btn-home-levels"
@@ -206,7 +213,15 @@ export function HomeView({
             className="soft-pill-btn"
             onClick={tapThen(onOpenLevels)}
           >
-            All Levels
+            Levels
+          </button>
+          <button
+            id="btn-home-burrow"
+            type="button"
+            className="soft-pill-btn"
+            onClick={tapThen(onOpenBurrow)}
+          >
+            Burrow
           </button>
         </div>
       </div>

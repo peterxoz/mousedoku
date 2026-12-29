@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { soundEngine } from '../audio/soundEngine';
 import { getMouseById, type MouseCompanion } from '../data/mice';
 import { THEME_PALETTES } from '../data/palettes';
 import type { Coord } from '../engine/types';
@@ -16,7 +17,7 @@ interface BoardProps {
   dispatch: (action: GameAction) => void;
 }
 
-const SPARKLE_ANGLES = [0, 60, 120, 180, 240, 300];
+const SPARKLE_ANGLES = [0, 45, 90, 135, 180, 225, 270, 315];
 
 export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: BoardProps) {
   const {
@@ -38,13 +39,14 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
   const palette = THEME_PALETTES[settings.theme] ?? THEME_PALETTES.classic;
   const equippedMouse = getMouseById(settings.equippedMouseId);
 
-  // Brief diagonal entrance wave when a new board loads or resets (clears cleanly so zero CSS conflicts)
+  // Gravity raindrop tile drop wave on new board or reset (matching photo-10!)
   const enterKey = `${puzzle.id}-${boardAnimSeq ?? 1}`;
   const [settledEnterKey, setSettledEnterKey] = useState<string | null>(null);
   useEffect(() => {
-    const id = window.setTimeout(() => setSettledEnterKey(enterKey), 520);
+    const durationMs = Math.min(720, 420 + n * 28);
+    const id = window.setTimeout(() => setSettledEnterKey(enterKey), durationMs);
     return () => window.clearTimeout(id);
-  }, [enterKey]);
+  }, [enterKey, n]);
   const isEntering = settledEnterKey !== enterKey;
 
   const dragRef = useRef<{
@@ -229,6 +231,7 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
     if (!drag.visited.has(key)) {
       drag.visited.set(key, { row: r, col: c });
       if (drag.moved) {
+        soundEngine.playSwipeTick(drag.visited.size - 1);
         setDragPreview({ keys: new Set(drag.visited.keys()), target: drag.target });
       }
     } else if (drag.moved && !dragPreview) {
@@ -336,16 +339,16 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
       onPointerCancel={finishDrag}
       onPointerLeave={finishDrag}
     >
-      {/* Docked top white tab showing one colored mouse head per region */}
+      {/* Docked top white tab: neutral cream silhouettes during drop-in, vivid color once landed! */}
       <div className="region-tray" aria-label="Color regions progress">
         {regionProgress.map((item, idx) => (
           <div
             key={item.reg}
             className={`region-tray-slot ${isEntering ? 'region-tray-slot--enter' : ''}`}
-            style={{ '--slot-delay': `${idx * 28}ms` } as CSSProperties}
+            style={{ '--slot-delay': `${idx * 26}ms` } as CSSProperties}
           >
             <RegionProgressMouse
-              color={item.color}
+              color={isEntering && !item.solved ? '#EFE6DD' : item.color}
               solved={item.solved}
               mouse={getMouseForRegion(item.reg)}
             />
@@ -353,7 +356,7 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
         ))}
       </div>
 
-      {/* Crisp white rounded board card with soft rounded tiles */}
+      {/* Crisp white rounded board card with soft rounded matte tiles */}
       <div className="board-card" style={{ backgroundColor: palette.boardBg }}>
         <div
           id="mousedoku-board"
@@ -369,6 +372,7 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
           {puzzle.regions.map((rowRegs, r) =>
             rowRegs.map((reg, c) => {
               const key = `${r},${c}`;
+              const isDraggedOver = Boolean(dragPreview && dragPreview.keys.has(key));
               let displayCell = cells[r][c];
               if (dragPreview && dragPreview.keys.has(key) && displayCell !== 'mouse') {
                 displayCell = dragPreview.target;
@@ -381,29 +385,37 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
               const isHintHighlight = hintHighlightSet.has(key) && !isHintTarget;
               const isJustPlaced =
                 lastPlacedCell?.row === r && lastPlacedCell?.col === c && displayCell === 'mouse';
+              const isInJustClearedLine =
+                Boolean(lastPlacedCell) &&
+                !isJustPlaced &&
+                (lastPlacedCell!.row === r || lastPlacedCell!.col === c);
               const isFreshManualX = markedXSet.has(key) && displayCell === 'x';
               const isAutoX = autoXSet.has(key) && displayCell === 'x';
               const sweepIdx = sweepIndexMap.get(key);
               const isSweptX = sweepIdx !== undefined && displayCell === 'x';
               const isStarter = starterSet.has(key);
 
-              // Radial distance delay for cascading Auto-X ripple
               const autoXDelayMs =
                 isAutoX && lastPlacedCell
                   ? Math.min(
-                      (Math.abs(r - lastPlacedCell.row) + Math.abs(c - lastPlacedCell.col)) * 24,
+                      (Math.abs(r - lastPlacedCell.row) + Math.abs(c - lastPlacedCell.col)) * 22,
                       220,
                     )
                   : isSweptX
                     ? sweepIdx * 80
                     : 0;
 
-              const enterDelayMs = Math.min((r + c) * 16, 260);
+              // Bottom rows drop in first with column stagger (matching photo-10 raindrop gravity!)
+              const dropDelayMs = Math.min(
+                (n - 1 - r) * 28 + ((c * 3 + r) % 4) * 22,
+                320,
+              );
               const winDelayMs = r * 70;
 
               const classNames = [
                 'board-cell',
-                isEntering ? 'board-cell--entering' : '',
+                isEntering ? 'board-cell--raindrop' : '',
+                isDraggedOver ? 'board-cell--dragging' : '',
                 isErrorCell ? 'board-cell--error' : '',
                 isConflictCell ? 'board-cell--conflict' : '',
                 isHintTarget ? 'board-cell--hint-target' : '',
@@ -416,7 +428,7 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
               const cellStyle = {
                 backgroundColor: palette.regionColors[reg % palette.regionColors.length],
                 borderRadius: `${tileRadius}px`,
-                '--enter-delay': `${enterDelayMs}ms`,
+                '--enter-delay': `${dropDelayMs}ms`,
                 '--win-delay': `${winDelayMs}ms`,
               } as CSSProperties;
 
@@ -445,6 +457,15 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
                     <RegionPattern regionIdx={reg % 10} color={palette.patternColor} />
                   )}
 
+                  {isInJustClearedLine && (
+                    <span
+                      key={`glint-${eventSeq}`}
+                      className="tile-line-glint"
+                      style={{ animationDelay: `${autoXDelayMs}ms` }}
+                      aria-hidden="true"
+                    />
+                  )}
+
                   {isSweptX && (
                     <span
                       key={`sweep-glow-${eventSeq}`}
@@ -455,15 +476,18 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
                   )}
 
                   {isJustPlaced && (
-                    <span key={`burst-${eventSeq}`} className="tile-burst" aria-hidden="true">
-                      {SPARKLE_ANGLES.map((deg) => (
-                        <span
-                          key={deg}
-                          className="tile-burst-dot"
-                          style={{ '--deg': `${deg}deg` } as CSSProperties}
-                        />
-                      ))}
-                    </span>
+                    <>
+                      <span key={`ring-${eventSeq}`} className="tile-place-ring" aria-hidden="true" />
+                      <span key={`burst-${eventSeq}`} className="tile-burst" aria-hidden="true">
+                        {SPARKLE_ANGLES.map((deg) => (
+                          <span
+                            key={deg}
+                            className="tile-burst-dot"
+                            style={{ '--deg': `${deg}deg` } as CSSProperties}
+                          />
+                        ))}
+                      </span>
+                    </>
                   )}
 
                   {isJustPlaced && lastEarnedPoints > 0 && (
@@ -520,7 +544,11 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
                   )}
 
                   {displayCell === 'empty' && draftVal === 'x' && (
-                    <svg viewBox="0 0 24 24" className="cell-x cell-x--draft cell-x--stamp" aria-hidden="true">
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="cell-x cell-x--draft cell-x--stamp"
+                      aria-hidden="true"
+                    >
                       <line
                         x1="6"
                         y1="6"

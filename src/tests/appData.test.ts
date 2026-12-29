@@ -2,6 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { soundEngine } from '../audio/soundEngine';
 import { getMouseById, getUnlockedMice, MOUSE_COMPANIONS } from '../data/mice';
 import { THEME_LIST, THEME_PALETTES } from '../data/palettes';
+import {
+  COUNTRY_OPTIONS,
+  getAvatarById,
+  getCountryByCode,
+  getCurrentLeagueIndex,
+  getFrameById,
+  LEAGUE_TIERS,
+  PROFILE_AVATARS,
+  PROFILE_FRAMES,
+} from '../data/profileData';
 import { createRng, hashStringToSeed } from '../engine/rng';
 import { buildDailyShareText } from '../state/storage';
 
@@ -30,6 +40,29 @@ describe('Mouse companions & unlock milestones', () => {
   });
 });
 
+describe('Profile avatars, frames, countries, and Mouse League tiers', () => {
+  it('exposes 8 avatars, 6 unlockable frames, 16 flags including Mousedoku, and 5 ascending league tiers', () => {
+    expect(PROFILE_AVATARS.length).toBe(8);
+    expect(getAvatarById('unknown').id).toBe('mouse-classic');
+
+    expect(PROFILE_FRAMES.length).toBe(6);
+    expect(getFrameById('unknown').id).toBe('gold-crown');
+    expect(PROFILE_FRAMES.filter((f) => f.unlockCheck(0, 0)).length).toBe(2);
+    expect(PROFILE_FRAMES.filter((f) => f.unlockCheck(30, 5)).length).toBe(6);
+
+    expect(COUNTRY_OPTIONS.length).toBe(16);
+    expect(getCountryByCode('MD').label).toBe('Mousedoku');
+    expect(getCountryByCode('ZZ').code).toBe('US');
+
+    expect(LEAGUE_TIERS.length).toBe(5);
+    expect(getCurrentLeagueIndex(0)).toBe(0);
+    expect(getCurrentLeagueIndex(10)).toBe(1);
+    expect(getCurrentLeagueIndex(25)).toBe(2);
+    expect(getCurrentLeagueIndex(50)).toBe(3);
+    expect(getCurrentLeagueIndex(120)).toBe(4);
+  });
+});
+
 describe('Theme palettes', () => {
   it('defines 10 distinct colors for every theme', () => {
     expect(THEME_LIST.length).toBe(4);
@@ -50,18 +83,30 @@ describe('Deterministic RNG & SoundEngine safety', () => {
     expect(seq1).toEqual(seq2);
   });
 
-  it('safely no-ops SoundEngine in headless Node environments without AudioContext', () => {
-    soundEngine.setEnabled(true);
+  it('safely no-ops SoundEngine 4-channel controls in headless Node environments without AudioContext', () => {
+    soundEngine.configure({
+      sfxEnabled: true,
+      musicEnabled: true,
+      voiceEnabled: true,
+      hapticsEnabled: true,
+    });
     expect(() => {
       soundEngine.playMarkX();
+      soundEngine.playSwipeTick(3);
       soundEngine.playEraseX();
       soundEngine.playPlaceMouse(2);
+      soundEngine.playMascotGiggle();
       soundEngine.playMistake();
       soundEngine.playHint();
       soundEngine.playSweep();
       soundEngine.playWin();
     }).not.toThrow();
-    soundEngine.setEnabled(false);
+    soundEngine.configure({
+      sfxEnabled: false,
+      musicEnabled: false,
+      voiceEnabled: false,
+      hapticsEnabled: false,
+    });
     expect(() => soundEngine.playWin()).not.toThrow();
   });
 

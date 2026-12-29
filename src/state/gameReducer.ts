@@ -28,6 +28,7 @@ export interface GameState {
   isDraftMode: boolean;
   lives: number;
   maxLives: number;
+  goldenChallenge: boolean;
   mistakes: number;
   hintsUsed: number;
   combo: number;
@@ -43,7 +44,7 @@ export interface GameState {
   lastMarkedXCells: Coord[];
   lastAutoXCells: Coord[];
   lastSweepCells: Coord[];
-  /** Increments on every new board or reset to drive the diagonal tile entrance wave */
+  /** Increments on every new board or reset to drive the gravity tile entrance wave */
   boardAnimSeq: number;
   /** Incremented whenever a sound/feedback event should fire */
   eventSeq: number;
@@ -61,7 +62,7 @@ export interface GameState {
 }
 
 export type GameAction =
-  | { type: 'LOAD_PUZZLE'; puzzle: Puzzle; autoX: boolean }
+  | { type: 'LOAD_PUZZLE'; puzzle: Puzzle; autoX: boolean; goldenChallenge?: boolean }
   | { type: 'TOGGLE_X'; row: number; col: number }
   | { type: 'BATCH_SET_X'; coords: Coord[]; target: 'x' | 'empty' }
   | { type: 'PLACE_MOUSE'; row: number; col: number; autoX: boolean; zenMode: boolean }
@@ -71,7 +72,7 @@ export type GameAction =
   | { type: 'APPLY_DRAFT'; autoX: boolean; zenMode: boolean }
   | { type: 'UNDO' }
   | { type: 'RESET_BOARD'; autoX: boolean }
-  | { type: 'REFILL_LIVES' }
+  | { type: 'REFILL_LIVES'; amount?: number }
   | { type: 'SHOW_SMART_HINT' }
   | { type: 'APPLY_SMART_HINT'; autoX: boolean }
   | { type: 'DISMISS_HINT' }
@@ -122,6 +123,7 @@ export function createInitialGameState(
   puzzle: Puzzle,
   autoX: boolean,
   boardAnimSeq = 1,
+  goldenChallenge = false,
 ): GameState {
   const n = puzzle.size;
   const cells: CellState[][] = Array.from({ length: n }, () => Array<CellState>(n).fill('empty'));
@@ -132,13 +134,16 @@ export function createInitialGameState(
     }
   }
 
+  const maxLives = goldenChallenge ? 1 : 3;
+
   return {
     puzzle,
     cells,
     draft: emptyDraft(n),
     isDraftMode: false,
-    lives: 3,
-    maxLives: 3,
+    lives: maxLives,
+    maxLives,
+    goldenChallenge,
     mistakes: 0,
     hintsUsed: 0,
     combo: 0,
@@ -163,7 +168,12 @@ export function createInitialGameState(
 export function gameReducer(state: GameState, action: GameAction): GameState {
   switch (action.type) {
     case 'LOAD_PUZZLE':
-      return createInitialGameState(action.puzzle, action.autoX, (state.boardAnimSeq ?? 0) + 1);
+      return createInitialGameState(
+        action.puzzle,
+        action.autoX,
+        (state.boardAnimSeq ?? 0) + 1,
+        Boolean(action.goldenChallenge),
+      );
 
     case 'TICK_TIMER':
       if (state.status !== 'playing') return state;
@@ -313,9 +323,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 
       const check = validatePlacement(state.puzzle, state.cells, row, col);
       if (!check.ok) {
+        const effectiveZen = zenMode && !state.goldenChallenge;
         const nextMistakes = state.mistakes + 1;
-        const nextLives = zenMode ? state.lives : Math.max(0, state.lives - 1);
-        const lost = !zenMode && nextLives <= 0;
+        const nextLives = effectiveZen ? state.lives : Math.max(0, state.lives - 1);
+        const lost = !effectiveZen && nextLives <= 0;
 
         const nextCells = cloneCells(state.cells);
         const markedMistake: Coord[] = [];
@@ -357,10 +368,15 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const nextCombo = state.combo + 1;
       const nextBestCombo = Math.max(state.bestCombo, nextCombo);
       const basePts = DIFFICULTY_META[state.puzzle.difficulty].basePoints;
-      const earned = Math.round((basePts + state.puzzle.size * 22) * (1 + (nextCombo - 1) * 0.25));
+      const challengeMult = state.goldenChallenge ? 2 : 1;
+      const earned = Math.round(
+        (basePts + state.puzzle.size * 22) * (1 + (nextCombo - 1) * 0.25) * challengeMult,
+      );
       const solved = isBoardSolved(state.puzzle, nextCells);
       const flawlessBonus =
-        solved && state.mistakes === 0 && state.hintsUsed === 0 ? Math.round(basePts * 2) : 0;
+        solved && state.mistakes === 0 && state.hintsUsed === 0
+          ? Math.round(basePts * 2 * challengeMult)
+          : 0;
 
       return {
         ...state,
@@ -412,17 +428,27 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     }
 
     case 'RESET_BOARD':
-      return createInitialGameState(state.puzzle, action.autoX, (state.boardAnimSeq ?? 0) + 1);
+      return createInitialGameState(
+        state.puzzle,
+        action.autoX,
+        (state.boardAnimSeq ?? 0) + 1,
+        state.goldenChallenge,
+      );
 
-    case 'REFILL_LIVES':
+    case 'REFILL_LIVES': {
       if (state.status !== 'lost') return state;
+      const nextLives =
+        action.amount !== undefined
+          ? Math.max(1, Math.min(state.maxLives, action.amount))
+          : state.maxLives;
       return {
         ...state,
-        lives: state.maxLives,
+        lives: nextLives,
         status: 'playing',
         lastError: null,
         combo: 0,
       };
+    }
 
     case 'SHOW_SMART_HINT': {
       if (state.status !== 'playing') return state;

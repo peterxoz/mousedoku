@@ -1,8 +1,16 @@
 import type { ThemeId } from '../data/palettes';
+import type { AvatarId, FrameId } from '../data/profileData';
 import type { Difficulty } from '../engine/types';
 import type { GameState } from './gameReducer';
 
 export type InputMode = 'double-tap' | 'mode-toggle';
+
+export interface PlayerProfile {
+  name: string;
+  avatarId: AvatarId;
+  frameId: FrameId;
+  countryCode: string;
+}
 
 export interface UserSettings {
   theme: ThemeId;
@@ -11,6 +19,9 @@ export interface UserSettings {
   inputMode: InputMode;
   activeTool: 'x' | 'mouse';
   soundEnabled: boolean;
+  musicEnabled: boolean;
+  voiceEnabled: boolean;
+  hapticsEnabled: boolean;
   zenMode: boolean;
   showTimer: boolean;
   equippedMouseId: string;
@@ -38,6 +49,7 @@ export interface PlayerStats {
   flawlessSolved: number;
   totalMicePlaced: number;
   totalScore: number;
+  leagueStars: number;
   solvedByDifficulty: Record<Difficulty, number>;
   bestTimeByDifficulty: Partial<Record<Difficulty, number>>;
   currentDailyStreak: number;
@@ -47,6 +59,7 @@ export interface PlayerStats {
 
 export interface PersistedData {
   version: 1;
+  profile: PlayerProfile;
   settings: UserSettings;
   stats: PlayerStats;
   highestCampaignLevel: number;
@@ -63,6 +76,15 @@ export interface PersistedData {
 export const STORAGE_KEY = 'mousedoku_save_v1';
 const MAX_STORED_FINGERPRINTS = 5000;
 
+export function createDefaultProfile(): PlayerProfile {
+  return {
+    name: 'Player',
+    avatarId: 'mouse-classic',
+    frameId: 'gold-crown',
+    countryCode: 'US',
+  };
+}
+
 export function createDefaultSettings(): UserSettings {
   return {
     theme: 'classic',
@@ -71,6 +93,9 @@ export function createDefaultSettings(): UserSettings {
     inputMode: 'double-tap',
     activeTool: 'x',
     soundEnabled: true,
+    musicEnabled: false,
+    voiceEnabled: true,
+    hapticsEnabled: true,
     zenMode: false,
     showTimer: false,
     equippedMouseId: 'pip',
@@ -84,6 +109,7 @@ export function createDefaultStats(): PlayerStats {
     flawlessSolved: 0,
     totalMicePlaced: 0,
     totalScore: 0,
+    leagueStars: 0,
     solvedByDifficulty: {
       easy: 0,
       medium: 0,
@@ -100,6 +126,7 @@ export function createDefaultStats(): PlayerStats {
 export function createDefaultPersistedData(): PersistedData {
   return {
     version: 1,
+    profile: createDefaultProfile(),
     settings: createDefaultSettings(),
     stats: createDefaultStats(),
     highestCampaignLevel: 0,
@@ -133,6 +160,10 @@ export function loadPersistedData(storage: Pick<Storage, 'getItem'> | null = get
     return {
       ...defaults,
       ...parsed,
+      profile: {
+        ...defaults.profile,
+        ...(parsed.profile ?? {}),
+      },
       settings: loadedSettings,
       stats: {
         ...defaults.stats,
@@ -153,6 +184,7 @@ export function loadPersistedData(storage: Pick<Storage, 'getItem'> | null = get
       activeGame: parsed.activeGame
         ? {
             ...parsed.activeGame,
+            goldenChallenge: Boolean(parsed.activeGame.goldenChallenge),
             lastEarnedPoints: parsed.activeGame.lastEarnedPoints ?? 0,
             lastMarkedXCells: parsed.activeGame.lastMarkedXCells ?? [],
             lastAutoXCells: parsed.activeGame.lastAutoXCells ?? [],
@@ -180,7 +212,6 @@ export function savePersistedData(
         data.seenFingerprints.length > MAX_STORED_FINGERPRINTS
           ? data.seenFingerprints.slice(-MAX_STORED_FINGERPRINTS)
           : data.seenFingerprints,
-      // Keep saved undo stack compact for storage budget
       activeGame: data.activeGame
         ? {
             ...data.activeGame,
@@ -244,6 +275,7 @@ export function computeDailyStreak(
 export function exportSaveCode(data: PersistedData): string {
   const payload: Omit<PersistedData, 'activeGame'> = {
     version: 1,
+    profile: data.profile,
     settings: data.settings,
     stats: data.stats,
     highestCampaignLevel: data.highestCampaignLevel,
@@ -274,6 +306,7 @@ export function importSaveCode(code: string): PersistedData | null {
     return {
       ...defaults,
       ...parsed,
+      profile: { ...defaults.profile, ...(parsed.profile ?? {}) },
       settings: { ...defaults.settings, ...parsed.settings },
       stats: {
         ...defaults.stats,

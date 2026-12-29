@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { soundEngine } from '../audio/soundEngine';
 import type { MouseCompanion } from '../data/mice';
 import { DIFFICULTY_META } from '../engine/types';
@@ -25,7 +26,7 @@ interface PlayViewProps {
 function formatTime(sec: number): string {
   const m = Math.floor(sec / 60);
   const s = sec % 60;
-  return `${m}:${String(s).padStart(2, '0')}`;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
 export function BackArrowIcon() {
@@ -60,18 +61,70 @@ export function PlayView({
   onOpenHelp,
   onAdvanceAfterWin,
 }: PlayViewProps) {
+  const isDaily = Boolean(game.puzzle.dailyDate);
+  const isGoldenChallenge = Boolean(game.goldenChallenge);
+  const isMilestone =
+    game.puzzle.levelNumber !== undefined &&
+    (game.puzzle.levelNumber % 10 === 0 || Boolean(game.puzzle.title));
+
+  // Cinematic board intro ribbon matching photo-1.png (Daily Challenge) & photo-6.png (Golden Cheese Challenge Mode)
+  const introKey = `${game.puzzle.id}-${game.boardAnimSeq ?? 1}`;
+  const hasIntroBanner = isDaily || isGoldenChallenge || isMilestone;
+  const [dismissedIntroKey, setDismissedIntroKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!hasIntroBanner) return;
+    const id = window.setTimeout(() => setDismissedIntroKey(introKey), 1800);
+    return () => window.clearTimeout(id);
+  }, [hasIntroBanner, introKey]);
+
+  const showIntroBanner = hasIntroBanner && dismissedIntroKey !== introKey && game.status === 'playing';
+
+  // Keyboard shortcuts on desktop (Z / Ctrl+Z = Undo, H = Hint, S = Sketch, R = Reset)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement ||
+        game.status !== 'playing'
+      ) {
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        dispatchGame({ type: 'UNDO' });
+      } else if (!e.metaKey && !e.ctrlKey && !e.altKey) {
+        const k = e.key.toLowerCase();
+        if (k === 'h') dispatchGame({ type: 'SHOW_SMART_HINT' });
+        else if (k === 's') dispatchGame({ type: 'TOGGLE_DRAFT_MODE' });
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [dispatchGame, game.status]);
+
+  const formattedDailyLabel = game.puzzle.dailyDate
+    ? game.puzzle.dailyDate
+        .slice(5)
+        .split('-')
+        .map((p) => String(Number(p)))
+        .join('/')
+    : '';
+
   const headerTopLabel =
     game.puzzle.levelNumber !== undefined
       ? 'Level'
-      : game.puzzle.dailyDate
-        ? 'Daily'
-        : DIFFICULTY_META[game.puzzle.difficulty].label;
+      : isDaily
+        ? 'Level'
+        : isGoldenChallenge
+          ? null
+          : DIFFICULTY_META[game.puzzle.difficulty].label;
 
   const headerMainValue =
     game.puzzle.levelNumber !== undefined
       ? String(game.puzzle.levelNumber)
-      : game.puzzle.dailyDate
-        ? game.puzzle.dailyDate.slice(5)
+      : isDaily
+        ? formattedDailyLabel
         : `${game.puzzle.size}×${game.puzzle.size}`;
 
   const peekMood: 'idle' | 'happy' | 'oops' =
@@ -82,6 +135,12 @@ export function PlayView({
         : 'idle';
 
   const justLostLife = game.lastEvent === 'mistake' || game.lastEvent === 'lose';
+  const liveComboLabel =
+    game.combo >= 4
+      ? `On Fire ×${game.combo}!`
+      : game.combo >= 2
+        ? `Combo ×${game.combo}!`
+        : null;
 
   return (
     <main className="play-screen screen-enter" aria-label="Active puzzle">
@@ -101,10 +160,12 @@ export function PlayView({
         </button>
 
         <div className="play-header-stats">
-          <div className="play-stat-col">
-            <span className="play-stat-label">{headerTopLabel}</span>
-            <span className="play-stat-value">{headerMainValue}</span>
-          </div>
+          {headerTopLabel && (
+            <div className="play-stat-col">
+              <span className="play-stat-label">{headerTopLabel}</span>
+              <span className="play-stat-value">{headerMainValue}</span>
+            </div>
+          )}
           <div className="play-stat-col">
             <span className="play-stat-label">Score</span>
             <span
@@ -116,7 +177,7 @@ export function PlayView({
               {game.score.toLocaleString()}
             </span>
           </div>
-          {settings.showTimer && (
+          {!isDaily && settings.showTimer && (
             <div className="play-stat-col">
               <span className="play-stat-label">Time</span>
               <span className="play-stat-value play-stat-value--sm">
@@ -142,17 +203,19 @@ export function PlayView({
       </header>
 
       <div className="rules-section">
-        <div className="lives-row">
-          {settings.zenMode ? (
+        <div className={`lives-row ${isDaily ? 'lives-row--daily' : ''}`}>
+          {settings.zenMode && !isGoldenChallenge ? (
             <div className="lives-pill">
               <span className="zen-text">Zen Mode ∞</span>
             </div>
           ) : (
             <div
-              className={`lives-pill ${justLostLife ? 'lives-pill--shake' : ''}`}
+              className={`lives-pill ${isGoldenChallenge ? 'lives-pill--golden' : ''} ${
+                justLostLife ? 'lives-pill--shake' : ''
+              }`}
               aria-label={`${game.lives} of ${game.maxLives} cheese wedges left`}
             >
-              {[0, 1, 2].map((idx) => (
+              {Array.from({ length: game.maxLives }, (_, idx) => (
                 <CheeseWedgeIcon
                   key={idx}
                   filled={idx < game.lives}
@@ -164,9 +227,20 @@ export function PlayView({
               ))}
             </div>
           )}
-          <div key={`peek-${game.eventSeq}`} className="peeking-mouse-anchor">
-            <PeekingMouseMascot mouse={equippedMouse} mood={peekMood} />
-          </div>
+
+          {/* Side-by-side stopwatch pill on Daily Challenge (photo-1.png) */}
+          {isDaily && (
+            <div className="lives-pill daily-clock-pill" aria-label="Elapsed daily time">
+              <span aria-hidden="true">⏱</span>
+              <span>{formatTime(game.elapsedSec)}</span>
+            </div>
+          )}
+
+          {!isDaily && (
+            <div key={`peek-${game.eventSeq}`} className="peeking-mouse-anchor">
+              <PeekingMouseMascot mouse={equippedMouse} mood={peekMood} />
+            </div>
+          )}
         </div>
 
         <button
@@ -192,6 +266,12 @@ export function PlayView({
           </div>
         </button>
       </div>
+
+      {liveComboLabel && game.lastEvent === 'place-mouse' && (
+        <div key={`combo-${game.eventSeq}`} className="combo-pill" role="status">
+          ✨ {liveComboLabel}
+        </div>
+      )}
 
       {game.lastError && (
         <div className="feedback-banner feedback-banner--error" role="alert">
@@ -263,13 +343,53 @@ export function PlayView({
         </div>
       )}
 
-      <Board
-        game={game}
-        settings={settings}
-        unlockedMice={unlockedMice}
-        isGenerating={isGenerating}
-        dispatch={dispatchGame}
-      />
+      <div className="board-stage-wrap">
+        <Board
+          game={game}
+          settings={settings}
+          unlockedMice={unlockedMice}
+          isGenerating={isGenerating}
+          dispatch={dispatchGame}
+        />
+
+        {/* Cinematic Challenge / Golden Cheese Intro Banner (photo-1.png & photo-6.png) */}
+        {showIntroBanner && (
+          <button
+            type="button"
+            className={`board-intro-banner ${
+              isGoldenChallenge ? 'board-intro-banner--golden' : ''
+            }`}
+            onClick={() => setDismissedIntroKey(introKey)}
+            aria-label="Dismiss intro banner"
+          >
+            <div className="board-intro-title">
+              {isGoldenChallenge ? (
+                <>
+                  <CheeseWedgeIcon filled size={30} />
+                  <span>Golden Cheese</span>
+                </>
+              ) : isDaily ? (
+                <>
+                  <span aria-hidden="true">🎯</span>
+                  <span>Challenge</span>
+                </>
+              ) : (
+                <>
+                  <span aria-hidden="true">★</span>
+                  <span>Level {game.puzzle.levelNumber}</span>
+                </>
+              )}
+            </div>
+            <div className="board-intro-sub">
+              {isGoldenChallenge
+                ? 'Challenge Mode · 1 Cheese, 2× Score'
+                : isDaily
+                  ? "Today's challenge has met its match."
+                  : game.puzzle.title ?? 'Milestone Cheese Board'}
+            </div>
+          </button>
+        )}
+      </div>
 
       {game.status === 'won' ? (
         <div className="feedback-banner feedback-banner--hint" style={{ alignItems: 'center' }}>

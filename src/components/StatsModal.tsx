@@ -50,15 +50,17 @@ export function StatsModal({
       aria-labelledby="stats-title"
       onClick={onClose}
     >
-      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-header">
-          <h2 id="stats-title" className="modal-title">
+      <div className="modal-card modal-card--sheet" onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-header">
+          <h2 id="stats-title" className="sheet-title">
             Stats &amp; Backup
           </h2>
-          <button type="button" className="btn btn--ghost btn--sm" onClick={onClose}>
+          <button type="button" className="sheet-close-btn" onClick={onClose} aria-label="Close">
             ✕
           </button>
         </div>
+
+        <div className="sheet-body">
 
         <div className="stat-grid">
           <div className="stat-tile">
@@ -118,6 +120,7 @@ export function StatsModal({
             onChange={(e) => setImportText(e.target.value)}
           />
           {statusMsg && <span className="setting-sub">{statusMsg}</span>}
+        </div>
         </div>
       </div>
     </div>

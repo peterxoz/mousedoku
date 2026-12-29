@@ -121,10 +121,47 @@ describe('Game reducer mechanics', () => {
     expect(state.lives).toBe(0);
     expect(state.status).toBe('lost');
 
-    // Free ad-free refill
-    state = gameReducer(state, { type: 'REFILL_LIVES' });
-    expect(state.lives).toBe(3);
-    expect(state.status).toBe('playing');
+    // Partial refill ("Get 1 Cheese" on Out of Cheese screen)
+    const lostAgain = gameReducer(
+      createInitialGameState(puzzle, false, 1, true),
+      {
+        type: 'PLACE_MOUSE',
+        row: wrong[0].row,
+        col: wrong[0].col,
+        autoX: false,
+        zenMode: true, // Golden Cheese enforces 1-life stakes even if Zen Mode is on
+      },
+    );
+    expect(lostAgain.maxLives).toBe(1);
+    expect(lostAgain.lives).toBe(0);
+    expect(lostAgain.status).toBe('lost');
+
+    const refilledOne = gameReducer(lostAgain, { type: 'REFILL_LIVES', amount: 1 });
+    expect(refilledOne.lives).toBe(1);
+    expect(refilledOne.status).toBe('playing');
+  });
+
+  it('awards 2x score multiplier in Golden Cheese Challenge mode', () => {
+    const puzzle = getCampaignLevel(2);
+    const classic = gameReducer(createInitialGameState(puzzle, false), {
+      type: 'PLACE_MOUSE',
+      row: 0,
+      col: puzzle.solution[0],
+      autoX: false,
+      zenMode: false,
+    });
+    const golden = gameReducer(
+      createInitialGameState(puzzle, false, 1, true),
+      {
+        type: 'PLACE_MOUSE',
+        row: 0,
+        col: puzzle.solution[0],
+        autoX: false,
+        zenMode: false,
+      },
+    );
+    expect(golden.score).toBe(classic.score * 2);
+    expect(golden.lastEarnedPoints).toBe(classic.lastEarnedPoints * 2);
   });
 
   it('supports Sketch/Draft mode safely without risking lives until Apply', () => {
@@ -200,6 +237,10 @@ describe('Persistence, daily streaks, and save code backup', () => {
     const puzzle = getCampaignLevel(5);
     data.highestCampaignLevel = 4;
     data.stats.totalSolved = 4;
+    data.stats.leagueStars = 15;
+    data.profile.name = 'Dad & Kid';
+    data.profile.avatarId = 'corgi';
+    data.profile.countryCode = 'MD';
     data.seenFingerprints = ['abc123def4560000'];
     data.activeGame = createInitialGameState(puzzle, true);
 
@@ -207,6 +248,10 @@ describe('Persistence, daily streaks, and save code backup', () => {
     const loaded = loadPersistedData(storage);
     expect(loaded.highestCampaignLevel).toBe(4);
     expect(loaded.stats.totalSolved).toBe(4);
+    expect(loaded.stats.leagueStars).toBe(15);
+    expect(loaded.profile.name).toBe('Dad & Kid');
+    expect(loaded.profile.avatarId).toBe('corgi');
+    expect(loaded.profile.countryCode).toBe('MD');
     expect(loaded.seenFingerprints).toEqual(['abc123def4560000']);
     expect(loaded.activeGame?.puzzle.id).toBe(puzzle.id);
 
@@ -215,6 +260,7 @@ describe('Persistence, daily streaks, and save code backup', () => {
     const recovered = loadPersistedData(storage);
     expect(recovered.version).toBe(1);
     expect(recovered.stats.totalSolved).toBe(0);
+    expect(recovered.profile.avatarId).toBe('mouse-classic');
   });
 
   it('computes consecutive daily streaks accurately', () => {
@@ -249,11 +295,17 @@ describe('Persistence, daily streaks, and save code backup', () => {
     expect(broken).toBe(2);
   });
 
-  it('round-trips device transfer save codes cleanly and rejects invalid codes', () => {
+  it('round-trips device transfer save codes cleanly including profile and rejects invalid codes', () => {
     const data = createDefaultPersistedData();
     data.highestCampaignLevel = 42;
     data.stats.totalSolved = 50;
+    data.stats.leagueStars = 64;
     data.settings.theme = 'midnight';
+    data.settings.musicEnabled = true;
+    data.profile.name = 'CheddarPro';
+    data.profile.avatarId = 'panda';
+    data.profile.frameId = 'royal-cheese';
+    data.profile.countryCode = 'JP';
 
     const code = exportSaveCode(data);
     expect(code.startsWith('MD1-')).toBe(true);
@@ -262,7 +314,13 @@ describe('Persistence, daily streaks, and save code backup', () => {
     expect(restored).not.toBeNull();
     expect(restored!.highestCampaignLevel).toBe(42);
     expect(restored!.stats.totalSolved).toBe(50);
+    expect(restored!.stats.leagueStars).toBe(64);
     expect(restored!.settings.theme).toBe('midnight');
+    expect(restored!.settings.musicEnabled).toBe(true);
+    expect(restored!.profile.name).toBe('CheddarPro');
+    expect(restored!.profile.avatarId).toBe('panda');
+    expect(restored!.profile.frameId).toBe('royal-cheese');
+    expect(restored!.profile.countryCode).toBe('JP');
 
     expect(importSaveCode('not-a-valid-code')).toBeNull();
   });

@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BurrowView } from './components/BurrowView';
 import { CampaignView } from './components/CampaignView';
 import { HelpIcon } from './components/CheeseIcons';
-import { DailyView } from './components/DailyView';
+import { DailyStreakView } from './components/DailyStreakView';
 import { HomeView } from './components/HomeView';
+import { LeagueView } from './components/LeagueView';
 import {
   OutOfCheeseModal,
   SettingsModal,
@@ -12,23 +13,25 @@ import {
   WinModal,
 } from './components/Modals';
 import { BackArrowIcon, PlayView } from './components/PlayView';
+import { ProfileModal } from './components/ProfileModal';
 import { QuickPlayView } from './components/QuickPlayView';
 import { getMouseById, MOUSE_COMPANIONS } from './data/mice';
 import { getLocalDateString } from './state/storage';
 import { useGameStore } from './state/useGameStore';
 
-type Screen = 'home' | 'play' | 'campaign' | 'quick' | 'daily' | 'burrow';
+type Screen = 'home' | 'play' | 'campaign' | 'quick' | 'streak' | 'league' | 'burrow';
 
-const SUBSCREEN_TITLES: Record<Exclude<Screen, 'home' | 'play'>, string> = {
+const SUBSCREEN_TITLES: Record<Exclude<Screen, 'home' | 'play' | 'league'>, string> = {
   campaign: 'All Levels',
   quick: 'Random Mode',
-  daily: 'Daily Challenge',
+  streak: 'Daily Streak',
   burrow: 'Mouse Burrow',
 };
 
 export function App() {
   const {
     persisted,
+    profile,
     settings,
     stats,
     game,
@@ -37,6 +40,7 @@ export function App() {
     newlyUnlockedMice,
     dispatchGame,
     updateSettings,
+    updateProfile,
     markTutorialSeen,
     startCampaignLevel,
     startQuickPlay,
@@ -45,9 +49,22 @@ export function App() {
   } = useGameStore();
 
   const [screen, setScreen] = useState<Screen>('home');
-  const [openModal, setOpenModal] = useState<'settings' | 'stats' | 'help' | null>(null);
+  const [openModal, setOpenModal] = useState<'settings' | 'stats' | 'help' | 'profile' | null>(null);
   const [winModalDismissedForId, setWinModalDismissedForId] = useState<string | null>(null);
   const [winReadyForId, setWinReadyForId] = useState<string | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToastMsg(msg);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setToastMsg(null);
+      toastTimerRef.current = null;
+    }, 2400);
+  }, []);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', settings.theme);
@@ -65,13 +82,27 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [game.lastError, dispatchGame]);
 
+  // Close active modal cleanly with Escape key on desktop
+  useEffect(() => {
+    if (!openModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (openModal === 'help') markTutorialSeen();
+        setOpenModal(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [openModal, markTutorialSeen]);
+
   const placedMiceCount = game.cells.reduce(
     (sum, row) => sum + row.filter((c) => c === 'mouse').length,
     0,
   );
   const remainingMice = game.puzzle.size - placedMiceCount;
   const equippedMouse = getMouseById(settings.equippedMouseId);
-  const todayDailyDone = Boolean(persisted.completedDaily[getLocalDateString()]);
+  const todayStr = getLocalDateString();
+  const todayDailyDone = Boolean(persisted.completedDaily[todayStr]);
   const nextCampaignLevel = persisted.highestCampaignLevel + 1;
 
   const handlePlayFromHome = () => {
@@ -84,14 +115,47 @@ export function App() {
     setScreen('play');
   };
 
+  const handlePlayDailyFromHome = () => {
+    if (todayDailyDone) {
+      setScreen('streak');
+      return;
+    }
+    setWinModalDismissedForId(null);
+    startDailyChallenge(todayStr);
+    setScreen('play');
+  };
+
   const handleAdvanceAfterWin = () => {
     setWinModalDismissedForId(null);
     if (game.puzzle.levelNumber !== undefined) {
       void startCampaignLevel(game.puzzle.levelNumber + 1);
+    } else if (game.puzzle.dailyDate) {
+      setScreen('streak');
+      return;
     } else {
-      void startQuickPlay(game.puzzle.difficulty, game.puzzle.size);
+      void startQuickPlay(game.puzzle.difficulty, game.puzzle.size, game.goldenChallenge);
     }
     setScreen('play');
+  };
+
+  const handleShareFriends = async () => {
+    const shareText = `Play Mousedoku with me! I'm on Level ${nextCampaignLevel} (${stats.totalSolved} boards solved, ${stats.currentDailyStreak}-day streak) 🐭🧀`;
+    const shareUrl = window.location.origin;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: 'Mousedoku', text: shareText, url: shareUrl });
+        showToast('Shared with friends!');
+        return;
+      }
+    } catch {
+      // User dismissed native share sheet — fall back gracefully
+    }
+    try {
+      await navigator.clipboard.writeText(`${shareText} ${shareUrl}`);
+      showToast('Invite link copied!');
+    } catch {
+      showToast('Share Mousedoku: ' + shareUrl);
+    }
   };
 
   const showWinModal =
@@ -101,21 +165,26 @@ export function App() {
     screen === 'play';
 
   return (
-    <div className={`app-shell ${screen === 'home' ? 'app-shell--home' : ''}`}>
+    <div
+      className={`app-shell ${screen === 'home' ? 'app-shell--home' : ''} ${
+        screen === 'league' ? 'app-shell--league' : ''
+      }`}
+    >
       {screen === 'home' && (
         <HomeView
+          profile={profile}
           nextCampaignLevel={nextCampaignLevel}
-          totalScore={stats.totalScore ?? 0}
-          unlockedCount={unlockedMice.length}
-          totalMiceCount={MOUSE_COMPANIONS.length}
+          currentDailyStreak={stats.currentDailyStreak}
           equippedMouse={equippedMouse}
           todayDailyDone={todayDailyDone}
           onPlayCampaign={handlePlayFromHome}
-          onPlayDaily={() => setScreen('daily')}
+          onPlayDaily={handlePlayDailyFromHome}
+          onOpenProfile={() => setOpenModal('profile')}
+          onOpenStreak={() => setScreen('streak')}
+          onOpenLeague={() => setScreen('league')}
           onOpenLevels={() => setScreen('campaign')}
           onOpenQuickPlay={() => setScreen('quick')}
           onOpenBurrow={() => setScreen('burrow')}
-          onOpenStats={() => setOpenModal('stats')}
           onOpenSettings={() => setOpenModal('settings')}
         />
       )}
@@ -136,7 +205,17 @@ export function App() {
         />
       )}
 
-      {screen !== 'home' && screen !== 'play' && (
+      {screen === 'league' && (
+        <LeagueView
+          profile={profile}
+          stats={stats}
+          nextCampaignLevel={nextCampaignLevel}
+          onBack={() => setScreen('home')}
+          onGoCollect={handlePlayFromHome}
+        />
+      )}
+
+      {screen !== 'home' && screen !== 'play' && screen !== 'league' && (
         <main key={screen} className="subscreen screen-enter">
           <header className="subscreen-header">
             <button
@@ -178,16 +257,16 @@ export function App() {
               stats={stats}
               seenRandomCount={persisted.seenFingerprints.length}
               isGenerating={isGenerating}
-              onStartQuickPlay={(diff, sz) => {
+              onStartQuickPlay={(diff, sz, golden) => {
                 setWinModalDismissedForId(null);
-                void startQuickPlay(diff, sz);
+                void startQuickPlay(diff, sz, golden);
                 setScreen('play');
               }}
             />
           )}
 
-          {screen === 'daily' && (
-            <DailyView
+          {screen === 'streak' && (
+            <DailyStreakView
               completedDaily={persisted.completedDaily}
               currentStreak={stats.currentDailyStreak}
               bestStreak={stats.bestDailyStreak}
@@ -220,16 +299,53 @@ export function App() {
 
       {game.status === 'lost' && screen === 'play' && (
         <OutOfCheeseModal
+          mouse={equippedMouse}
           remainingMice={remainingMice}
+          nextCampaignLevel={
+            game.puzzle.levelNumber !== undefined ? game.puzzle.levelNumber + 1 : undefined
+          }
           onRestart={() => dispatchGame({ type: 'RESET_BOARD', autoX: settings.autoX })}
-          onKeepGoing={() => dispatchGame({ type: 'REFILL_LIVES' })}
+          onKeepGoing={() => dispatchGame({ type: 'REFILL_LIVES', amount: 1 })}
+          onSkipLevel={
+            game.puzzle.levelNumber !== undefined
+              ? () => {
+                  setWinModalDismissedForId(null);
+                  void startCampaignLevel(game.puzzle.levelNumber! + 1);
+                }
+              : undefined
+          }
         />
       )}
 
       {openModal === 'settings' && (
         <SettingsModal
+          context={screen === 'play' ? 'game' : 'home'}
           settings={settings}
           updateSettings={updateSettings}
+          onRestart={
+            screen === 'play'
+              ? () => dispatchGame({ type: 'RESET_BOARD', autoX: settings.autoX })
+              : undefined
+          }
+          onOpenHelp={() => setOpenModal('help')}
+          onOpenStats={() => setOpenModal('stats')}
+          onShareFriends={() => void handleShareFriends()}
+          onClose={() => setOpenModal(null)}
+        />
+      )}
+
+      {openModal === 'profile' && (
+        <ProfileModal
+          profile={profile}
+          stats={stats}
+          nextCampaignLevel={nextCampaignLevel}
+          unlockedMiceCount={unlockedMice.length}
+          totalMiceCount={MOUSE_COMPANIONS.length}
+          onSaveProfile={(patch) => {
+            updateProfile(patch);
+            showToast('Profile saved!');
+          }}
+          onOpenBurrow={() => setScreen('burrow')}
           onClose={() => setOpenModal(null)}
         />
       )}
@@ -237,7 +353,11 @@ export function App() {
       {openModal === 'stats' && (
         <StatsModal
           persisted={persisted}
-          onImportSaveCode={restoreFromSaveCode}
+          onImportSaveCode={(code) => {
+            const ok = restoreFromSaveCode(code);
+            if (ok) showToast('Progress restored!');
+            return ok;
+          }}
           onClose={() => setOpenModal(null)}
         />
       )}
@@ -249,6 +369,12 @@ export function App() {
             setOpenModal(null);
           }}
         />
+      )}
+
+      {toastMsg && (
+        <div className="toast-pill" role="status" aria-live="polite">
+          {toastMsg}
+        </div>
       )}
     </div>
   );
