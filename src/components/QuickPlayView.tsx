@@ -14,6 +14,26 @@ interface QuickPlayViewProps {
 
 const DIFF_ORDER: Difficulty[] = ['easy', 'medium', 'hard', 'impossible'];
 
+function popElementSpring(el: HTMLElement | null, peakScale = 1.05) {
+  if (
+    !el ||
+    typeof el.animate !== 'function' ||
+    (typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+  ) {
+    return;
+  }
+  el.animate(
+    [
+      { transform: 'scale(0.95)' },
+      { transform: `scale(${peakScale})`, offset: 0.5 },
+      { transform: 'scale(0.99)', offset: 0.8 },
+      { transform: 'scale(1)' },
+    ],
+    { duration: 300, easing: 'cubic-bezier(0.22, 1.5, 0.36, 1)' },
+  );
+}
+
 export function QuickPlayView({
   stats,
   seenRandomCount,
@@ -24,8 +44,9 @@ export function QuickPlayView({
   const [selectedSize, setSelectedSize] = useState<number>(DIFFICULTY_META.medium.defaultSize);
   const [goldenMode, setGoldenMode] = useState<boolean>(false);
 
-  const handleSelectDiff = (diff: Difficulty) => {
+  const handleSelectDiff = (diff: Difficulty, cardEl: HTMLElement | null) => {
     soundEngine.playButtonTap();
+    popElementSpring(cardEl, 1.045);
     setSelectedDiff(diff);
     setSelectedSize(DIFFICULTY_META[diff].defaultSize);
   };
@@ -33,7 +54,10 @@ export function QuickPlayView({
   const meta = DIFFICULTY_META[selectedDiff];
 
   return (
-    <section className="panel-card" aria-label="Quick Play generator">
+    <section
+      className={`panel-card ${goldenMode ? 'quick-play--golden' : ''}`}
+      aria-label="Quick Play generator"
+    >
       <div className="panel-header">
         <div>
           <h2 className="panel-title">Random Boards</h2>
@@ -48,11 +72,12 @@ export function QuickPlayView({
         id="toggle-golden-challenge"
         type="button"
         className={`golden-mode-card golden-mode-card--shimmer ${
-          goldenMode ? 'golden-mode-card--active' : ''
+          goldenMode ? 'golden-mode-card--active golden-mode-card--radiant' : ''
         }`}
         onClick={(e) => {
           const next = !goldenMode;
           soundEngine.playToggle(next);
+          popElementSpring(e.currentTarget, 1.035);
           if (next) emitFxFromElement(e.currentTarget, 'reveal');
           setGoldenMode(next);
         }}
@@ -60,7 +85,9 @@ export function QuickPlayView({
       >
         <span className="golden-mode-shimmer" aria-hidden="true" />
         <div className="golden-mode-left">
-          <CheeseWedgeIcon filled size={30} />
+          <span className={`golden-mode-cheese-icon ${goldenMode ? 'golden-mode-cheese-icon--lit' : ''}`}>
+            <CheeseWedgeIcon filled size={30} />
+          </span>
           <div>
             <div className="golden-mode-title">Golden Cheese Challenge</div>
             <div className="golden-mode-sub">
@@ -88,7 +115,7 @@ export function QuickPlayView({
               id={`quick-diff-${diff}`}
               type="button"
               className={`diff-card ${selectedDiff === diff ? 'diff-card--selected' : ''}`}
-              onClick={() => handleSelectDiff(diff)}
+              onClick={(e) => handleSelectDiff(diff, e.currentTarget)}
             >
               <div className="diff-card-top">
                 <span className="diff-card-name">{info.label}</span>
@@ -117,8 +144,9 @@ export function QuickPlayView({
               id={`quick-size-${sz}`}
               type="button"
               className={`size-chip ${selectedSize === sz ? 'size-chip--active' : ''}`}
-              onClick={() => {
+              onClick={(e) => {
                 soundEngine.playButtonTap();
+                popElementSpring(e.currentTarget, 1.09);
                 setSelectedSize(sz);
               }}
             >

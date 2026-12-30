@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type MouseEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 import { soundEngine } from '../audio/soundEngine';
 import {
   getCountryByCode,
@@ -153,11 +153,46 @@ export function LeagueView({
   const [viewedTierIdx, setViewedTierIdx] = useState(currentTierIdx);
   const [countdown, setCountdown] = useState(() => getLeagueCountdown());
   const [showInfo, setShowInfo] = useState(false);
+  const prevTierIdxRef = useRef(viewedTierIdx);
+  const primaryFigurineRef = useRef<HTMLDivElement | null>(null);
+  const tierTransitionAnimRef = useRef<Animation | null>(null);
 
   useEffect(() => {
     const id = window.setInterval(() => setCountdown(getLeagueCountdown()), 1000);
     return () => window.clearInterval(id);
   }, []);
+
+  // Smooth non-remounting WAAPI slide & spring pop whenever viewed tier changes
+  useEffect(() => {
+    const prev = prevTierIdxRef.current;
+    prevTierIdxRef.current = viewedTierIdx;
+    if (prev === viewedTierIdx) return;
+
+    const el = primaryFigurineRef.current;
+    if (
+      !el ||
+      typeof el.animate !== 'function' ||
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+
+    const dir = viewedTierIdx > prev ? 1 : -1;
+    tierTransitionAnimRef.current?.cancel();
+    tierTransitionAnimRef.current = el.animate(
+      [
+        { transform: `translate3d(${dir * 24}px, 3px, 0) scale(0.86)`, opacity: 0.45 },
+        { transform: `translate3d(${dir * -3}px, -2px, 0) scale(1.04)`, opacity: 1, offset: 0.66 },
+        { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
+      ],
+      { duration: 340, easing: 'cubic-bezier(0.22, 1.35, 0.36, 1)' },
+    );
+
+    return () => {
+      tierTransitionAnimRef.current?.cancel();
+      tierTransitionAnimRef.current = null;
+    };
+  }, [viewedTierIdx]);
 
   const viewedTier = LEAGUE_TIERS[viewedTierIdx];
   const nextTier = viewedTierIdx < LEAGUE_TIERS.length - 1 ? LEAGUE_TIERS[viewedTierIdx + 1] : null;
@@ -277,7 +312,14 @@ export function LeagueView({
 
         <div className={`league-tier-stage ${nextTier ? 'league-tier-stage--with-peek' : ''}`}>
           <div className="league-figurines-row">
-            <div className="league-figurine-primary">
+            <div ref={primaryFigurineRef} className="league-figurine-primary">
+              <span
+                className={`league-pedestal-shimmer ${
+                  isLocked ? 'league-pedestal-shimmer--locked' : ''
+                }`}
+                style={{ '--tier-accent': viewedTier.badgeColor } as CSSProperties}
+                aria-hidden="true"
+              />
               <LeagueFigurineArt tierId={viewedTier.id} locked={isLocked} size={136} />
               {isLocked && (
                 <span className="league-lock-badge" aria-label={`Requires ${viewedTier.requiredStars} stars`}>
@@ -387,7 +429,14 @@ export function LeagueView({
                     <CheeseWedgeIcon filled size={18} />
                     <span>{entry.cheeseCount}</span>
                   </div>
-                  {gift && <GiftBoxSvg color={gift} size={30} />}
+                  {gift && (
+                    <span
+                      className="league-gift-wiggle"
+                      style={{ '--gift-delay': `${(rank - 1) * 0.45}s` } as CSSProperties}
+                    >
+                      <GiftBoxSvg color={gift} size={30} />
+                    </span>
+                  )}
                 </div>
               </div>
             );

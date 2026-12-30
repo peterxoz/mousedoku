@@ -107,12 +107,13 @@ export function DailyStreakView({
               />
             ))}
           </svg>
+          <span className="streak-emblem-aura" aria-hidden="true" />
           <div className="streak-emblem-wrap">
             <StreakEmblemSvg size={142} />
           </div>
         </div>
 
-        <div className="streak-big-number">{currentStreak}</div>
+        <div className="streak-big-number streak-big-number--pop">{currentStreak}</div>
         <div className="streak-subtitle">Current Streak</div>
         <div className="streak-best-pill">Best Streak: {bestStreak}</div>
 
@@ -145,8 +146,16 @@ export function DailyStreakView({
                       ? ({ '--check-delay': `${idx * 90}ms` } as CSSProperties)
                       : undefined
                   }
-                  onClick={() => {
+                  onClick={(e) => {
                     soundEngine.playButtonTap();
+                    if (slot.done) {
+                      emitFxFromElement(e.currentTarget, 'mouse', {
+                        color: '#FFBE26',
+                        count: 10,
+                      });
+                    } else {
+                      emitFxFromElement(e.currentTarget, 'button');
+                    }
                     onPlayDailyDate(slot.dateStr);
                   }}
                   aria-label={`${slot.weekday} ${slot.dateStr}${slot.done ? ' completed' : ''}`}

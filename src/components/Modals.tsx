@@ -19,6 +19,16 @@ const AMBIENT_TEARS = [
   { left: '66%', top: '14%', delay: '0.85s', duration: '2.2s' },
 ];
 
+const OOC_CHEESE_SPARKLES = [
+  { left: '30%', top: '66%', size: '5px', delay: '0s', duration: '2.6s' },
+  { left: '42%', top: '76%', size: '6px', delay: '0.45s', duration: '3.0s' },
+  { left: '54%', top: '62%', size: '4px', delay: '0.9s', duration: '2.4s' },
+  { left: '68%', top: '70%', size: '6px', delay: '1.35s', duration: '2.8s' },
+  { left: '36%', top: '56%', size: '4px', delay: '1.75s', duration: '2.5s' },
+  { left: '62%', top: '80%', size: '5px', delay: '0.7s', duration: '3.1s' },
+  { left: '49%', top: '84%', size: '4px', delay: '2.05s', duration: '2.7s' },
+];
+
 function CloseSvg() {
   return (
     <svg
@@ -96,6 +106,24 @@ export function OutOfCheeseModal({
             ))}
           </div>
           <CryingMouseMascot mouse={mouse} />
+          <div className="ooc-cheese-sparkles" aria-hidden="true">
+            {OOC_CHEESE_SPARKLES.map((mote, idx) => (
+              <span
+                key={idx}
+                className="ooc-cheese-mote"
+                style={
+                  {
+                    left: mote.left,
+                    top: mote.top,
+                    width: mote.size,
+                    height: mote.size,
+                    animationDelay: mote.delay,
+                    animationDuration: mote.duration,
+                  } as CSSProperties
+                }
+              />
+            ))}
+          </div>
         </div>
 
         <div className="out-of-cheese-remaining">
@@ -114,7 +142,10 @@ export function OutOfCheeseModal({
             className="ooc-pill ooc-pill--primary ooc-pill--pulse"
             onClick={handleClaimCheese}
           >
-            <span className="hero-pill-sheen" aria-hidden="true" />
+            <span className="ooc-pill-shine-clip" aria-hidden="true">
+              <span className="ooc-pill-gloss" />
+              <span className="hero-pill-sheen ooc-pill-sheen" />
+            </span>
             <span className="ooc-free-badge ooc-free-badge--corner">FREE</span>
             <span>Get 1 Cheese</span>
           </button>
@@ -189,7 +220,10 @@ export function TutorialModal({ onClose }: { onClose: () => void }) {
           </p>
 
           <div className="tutorial-rules-list">
-            <div className="tutorial-rule-card">
+            <div
+              className="tutorial-rule-card tutorial-rule-card--stagger"
+              style={{ '--idx': 0 } as CSSProperties}
+            >
               <div className="tutorial-rule-diagram">
                 <RuleDiagramSvg kind="color" />
               </div>
@@ -199,7 +233,10 @@ export function TutorialModal({ onClose }: { onClose: () => void }) {
               </div>
             </div>
 
-            <div className="tutorial-rule-card">
+            <div
+              className="tutorial-rule-card tutorial-rule-card--stagger"
+              style={{ '--idx': 1 } as CSSProperties}
+            >
               <div className="tutorial-rule-diagram">
                 <RuleDiagramSvg kind="line" />
               </div>
@@ -209,7 +246,10 @@ export function TutorialModal({ onClose }: { onClose: () => void }) {
               </div>
             </div>
 
-            <div className="tutorial-rule-card">
+            <div
+              className="tutorial-rule-card tutorial-rule-card--stagger"
+              style={{ '--idx': 2 } as CSSProperties}
+            >
               <div className="tutorial-rule-diagram">
                 <RuleDiagramSvg kind="touch" />
               </div>

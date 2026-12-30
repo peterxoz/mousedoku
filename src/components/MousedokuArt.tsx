@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, type CSSProperties } from 'react';
 import type { MouseAccessory, MouseCompanion } from '../data/mice';
 
 /**
@@ -48,33 +48,45 @@ export function MousedokuLogo({ className = '' }: { className?: string }) {
           fontSize="54"
           textAnchor="middle"
         >
-          <text x="65" y="54">M</text>
-          <text x="169" y="54">U</text>
-          <text x="206.5" y="54">S</text>
-          <text x="241.5" y="54">E</text>
+          <g className="logo-glyph" style={{ '--glyph-idx': 0 } as CSSProperties}>
+            <text x="65" y="54">M</text>
+          </g>
+          <g className="logo-glyph" style={{ '--glyph-idx': 2 } as CSSProperties}>
+            <text x="169" y="54">U</text>
+          </g>
+          <g className="logo-glyph" style={{ '--glyph-idx': 3 } as CSSProperties}>
+            <text x="206.5" y="54">S</text>
+          </g>
+          <g className="logo-glyph" style={{ '--glyph-idx': 4 } as CSSProperties}>
+            <text x="241.5" y="54">E</text>
+          </g>
         </g>
 
         {/* Sculpted Periwinkle Mouse-Ear Open O centered at x = 119.5 */}
         <g transform="translate(119.5, 34)">
-          <circle cx="-16" cy="-19" r="10.2" fill={`url(#logo-peri-${uid})`} />
-          <circle cx="16" cy="-19" r="10.2" fill={`url(#logo-peri-${uid})`} />
-          <circle cx="-15.6" cy="-18.6" r="5.3" fill="#CBD7FF" />
-          <circle cx="15.6" cy="-18.6" r="5.3" fill="#CBD7FF" />
-          <path
-            d="M-11 19 C-21 15, -23 5, -22 -4 C-20 -16, -11 -21.5, 0 -21.5 C11 -21.5, 20 -16, 22 -4 C23 5, 21 15, 11 19"
-            fill="none"
-            stroke={`url(#logo-peri-${uid})`}
-            strokeWidth="10.4"
-            strokeLinecap="round"
-          />
-          <path
-            d="M-12 -18 C-5 -21.5, 5 -21.5, 12 -18"
-            fill="none"
-            stroke="#DCE5FF"
-            strokeWidth="2.4"
-            strokeLinecap="round"
-            opacity="0.72"
-          />
+          <g className="logo-glyph" style={{ '--glyph-idx': 1 } as CSSProperties}>
+            <g className="logo-mouse-o">
+              <circle cx="-16" cy="-19" r="10.2" fill={`url(#logo-peri-${uid})`} />
+              <circle cx="16" cy="-19" r="10.2" fill={`url(#logo-peri-${uid})`} />
+              <circle cx="-15.6" cy="-18.6" r="5.3" fill="#CBD7FF" />
+              <circle cx="15.6" cy="-18.6" r="5.3" fill="#CBD7FF" />
+              <path
+                d="M-11 19 C-21 15, -23 5, -22 -4 C-20 -16, -11 -21.5, 0 -21.5 C11 -21.5, 20 -16, 22 -4 C23 5, 21 15, 11 19"
+                fill="none"
+                stroke={`url(#logo-peri-${uid})`}
+                strokeWidth="10.4"
+                strokeLinecap="round"
+              />
+              <path
+                d="M-12 -18 C-5 -21.5, 5 -21.5, 12 -18"
+                fill="none"
+                stroke="#DCE5FF"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                opacity="0.72"
+              />
+            </g>
+          </g>
         </g>
 
         {/* Bottom row: D [Amber-O] K U — tightly kerned & centered around x = 150 */}
@@ -85,47 +97,58 @@ export function MousedokuLogo({ className = '' }: { className?: string }) {
           fontSize="58"
           textAnchor="middle"
         >
-          <text x="78" y="110">D</text>
-          <text x="181" y="110">K</text>
-          <text x="222.5" y="110">U</text>
+          <g className="logo-glyph" style={{ '--glyph-idx': 5 } as CSSProperties}>
+            <text x="78" y="110">D</text>
+          </g>
+          <g className="logo-glyph" style={{ '--glyph-idx': 7 } as CSSProperties}>
+            <text x="181" y="110">K</text>
+          </g>
+          <g className="logo-glyph" style={{ '--glyph-idx': 8 } as CSSProperties}>
+            <text x="222.5" y="110">U</text>
+          </g>
         </g>
 
         {/* Glossy Amber-Orange Open O centered at x = 130 */}
         <g transform="translate(130, 89)">
-          <path
-            d="M-11 20 C-21 16, -23 6, -22 -3 C-20 -16, -11 -22, 0 -22 C11 -22, 20 -16, 22 -3 C23 6, 21 16, 11 20"
-            fill="none"
-            stroke={`url(#logo-amber-${uid})`}
-            strokeWidth="11"
-            strokeLinecap="round"
-          />
-          <path
-            d="M-12 -18 C-5 -22, 5 -22, 12 -18"
-            fill="none"
-            stroke="#FFE6A3"
-            strokeWidth="2.6"
-            strokeLinecap="round"
-            opacity="0.75"
-          />
+          <g className="logo-glyph" style={{ '--glyph-idx': 6 } as CSSProperties}>
+            <path
+              d="M-11 20 C-21 16, -23 6, -22 -3 C-20 -16, -11 -22, 0 -22 C11 -22, 20 -16, 22 -3 C23 6, 21 16, 11 20"
+              fill="none"
+              stroke={`url(#logo-amber-${uid})`}
+              strokeWidth="11"
+              strokeLinecap="round"
+            />
+            <path
+              d="M-12 -18 C-5 -22, 5 -22, 12 -18"
+              fill="none"
+              stroke="#FFE6A3"
+              strokeWidth="2.6"
+              strokeLinecap="round"
+              opacity="0.75"
+            />
+          </g>
         </g>
 
         {/* Playful curling striped mouse tail sweeping from K under DOKU */}
-        <path
-          d="M175 104 C172 122, 152 131, 129 126"
-          fill="none"
-          stroke={`url(#logo-cocoa-${uid})`}
-          strokeWidth="8.6"
-          strokeLinecap="round"
-        />
-        <path
-          d="M161.5 119 L157.5 126 M148 123 L145.5 130"
-          stroke="#FAF5F0"
-          strokeWidth="3"
-          strokeLinecap="round"
-        />
+        <g className="logo-tail">
+          <path
+            d="M175 104 C172 122, 152 131, 129 126"
+            fill="none"
+            stroke={`url(#logo-cocoa-${uid})`}
+            strokeWidth="8.6"
+            strokeLinecap="round"
+          />
+          <path
+            d="M161.5 119 L157.5 126 M148 123 L145.5 130"
+            stroke="#FAF5F0"
+            strokeWidth="3"
+            strokeLinecap="round"
+          />
+        </g>
 
         {/* Subtle golden sparkle accent near tail tip */}
         <path
+          className="logo-sparkle"
           d="M113 117 L114.7 121.6 L119.3 123.3 L114.7 125 L113 129.6 L111.3 125 L106.7 123.3 L111.3 121.6 Z"
           fill="#FFBA38"
         />
@@ -767,6 +790,16 @@ export function PodiumBadgeSvg() {
           <stop offset="55%" stopColor="#F29434" />
           <stop offset="100%" stopColor="#D97316" />
         </linearGradient>
+        <clipPath id={`pod-b1-clip-${uid}`}>
+          <rect x="22.5" y="10" width="23" height="35" rx="6" />
+        </clipPath>
+        <linearGradient id={`pod-sheen-grad-${uid}`} x1="0" y1="0" x2="1" y2="0.35">
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0" />
+          <stop offset="38%" stopColor="#FFFCE0" stopOpacity="0.55" />
+          <stop offset="50%" stopColor="#FFFFFF" stopOpacity="0.88" />
+          <stop offset="62%" stopColor="#FFF8C4" stopOpacity="0.5" />
+          <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+        </linearGradient>
       </defs>
 
       <g filter={`url(#pod-sh-${uid})`}>
@@ -802,6 +835,13 @@ export function PodiumBadgeSvg() {
         <rect x="25" y="11.8" width="18" height="4.8" rx="2.4" fill="#FFFFFF" opacity="0.46" />
         <path d="M24.5 41.5 Q34 44.5 43.5 41.5" fill="none" stroke="#C98008" strokeWidth="2" strokeLinecap="round" opacity="0.55" />
 
+        {/* Diagonal golden shimmer highlight sweep clipped cleanly to #1 block */}
+        <g clipPath={`url(#pod-b1-clip-${uid})`}>
+          <g className="podium-sheen">
+            <polygon points="18,6 30,6 21,49 9,49" fill={`url(#pod-sheen-grad-${uid})`} />
+          </g>
+        </g>
+
         {/* Bold crisp numbers with subtle shadow */}
         <g fontFamily="var(--font-display)" fontWeight="800" textAnchor="middle">
           <text x="13.8" y="38.2" fill="rgba(68, 76, 148, 0.35)" fontSize="14">2</text>
@@ -815,8 +855,17 @@ export function PodiumBadgeSvg() {
         </g>
 
         {/* Tiny glossy sparkles */}
-        <path d="M19.5 39 L20.4 41.2 L22.6 42.1 L20.4 43 L19.5 45.2 L18.6 43 L16.4 42.1 L18.6 41.2 Z" fill="#FFFFFF" opacity="0.92" />
-        <path d="M51 9 L51.9 11.2 L54.1 12.1 L51.9 13 L51 15.2 L50.1 13 L47.9 12.1 L50.1 11.2 Z" fill="#FFE26A" />
+        <path
+          className="podium-sparkle"
+          d="M19.5 39 L20.4 41.2 L22.6 42.1 L20.4 43 L19.5 45.2 L18.6 43 L16.4 42.1 L18.6 41.2 Z"
+          fill="#FFFFFF"
+          opacity="0.92"
+        />
+        <path
+          className="podium-sparkle"
+          d="M51 9 L51.9 11.2 L54.1 12.1 L51.9 13 L51 15.2 L50.1 13 L47.9 12.1 L50.1 11.2 Z"
+          fill="#FFE26A"
+        />
       </g>
     </svg>
   );

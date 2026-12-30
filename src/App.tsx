@@ -73,7 +73,7 @@ export function App() {
 
   useEffect(() => {
     if (game.status !== 'won') return;
-    const id = window.setTimeout(() => setWinReadyForId(game.puzzle.id), 460);
+    const id = window.setTimeout(() => setWinReadyForId(game.puzzle.id), 640);
     return () => window.clearTimeout(id);
   }, [game.status, game.puzzle.id]);
 

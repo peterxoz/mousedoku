@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 import { soundEngine } from '../audio/soundEngine';
 import type { MouseCompanion } from '../data/mice';
 import { DIFFICULTY_META } from '../engine/types';
@@ -52,6 +52,8 @@ export function WinModal({
 }) {
   const [copied, setCopied] = useState(false);
   const [displayScore, setDisplayScore] = useState(0);
+  const starRefs = useRef<Array<HTMLSpanElement | null>>([null, null, null]);
+  const scorePopRef = useRef<HTMLSpanElement | null>(null);
   const flawless = game.mistakes === 0 && game.hintsUsed === 0;
   const isDaily = Boolean(game.puzzle.dailyDate);
   const isCampaign = game.puzzle.levelNumber !== undefined;
@@ -70,7 +72,32 @@ export function WinModal({
     emitFxConfettiCannon();
   }, []);
 
-  // Smooth animated score count-up from 0 -> final score
+  // Choreographed 3-star slam chimes & golden bursts synced to each earned star landing
+  useEffect(() => {
+    const delays = [160, 340, 520];
+    const timers: number[] = [];
+
+    for (let slot = 1; slot <= ratingStars; slot++) {
+      const delay = delays[slot - 1] ?? 160 * slot;
+      const timerId = window.setTimeout(() => {
+        soundEngine.playStarChime(slot);
+        const starEl = starRefs.current[slot - 1];
+        if (starEl) {
+          emitFxFromElement(starEl, slot === 2 ? 'combo' : 'mouse', {
+            color: '#FFBE26',
+            count: slot === 2 ? 18 : 11,
+          });
+        }
+      }, delay);
+      timers.push(timerId);
+    }
+
+    return () => {
+      timers.forEach((id) => window.clearTimeout(id));
+    };
+  }, [ratingStars]);
+
+  // Smooth animated score count-up from 0 -> final score with spring finish pop
   useEffect(() => {
     const target = game.score;
     if (target <= 0) return;
@@ -81,7 +108,26 @@ export function WinModal({
       const t = Math.min(1, (now - start) / duration);
       const eased = 1 - Math.pow(1 - t, 3);
       setDisplayScore(Math.round(target * eased));
-      if (t < 1) raf = requestAnimationFrame(step);
+      if (t < 1) {
+        raf = requestAnimationFrame(step);
+      } else {
+        const scoreEl = scorePopRef.current;
+        if (
+          scoreEl &&
+          typeof scoreEl.animate === 'function' &&
+          !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+        ) {
+          scoreEl.animate(
+            [
+              { transform: 'scale(1)' },
+              { transform: 'scale(1.22)', offset: 0.42 },
+              { transform: 'scale(0.96)', offset: 0.74 },
+              { transform: 'scale(1)' },
+            ],
+            { duration: 360, easing: 'cubic-bezier(0.22, 1.5, 0.36, 1)' },
+          );
+        }
+      }
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
@@ -175,12 +221,15 @@ export function WinModal({
                 return (
                   <span
                     key={slot}
+                    ref={(el) => {
+                      starRefs.current[slot - 1] = el;
+                    }}
                     className={`win-star-slot ${isCenter ? 'win-star-slot--center' : ''} ${
                       earned ? 'win-star-slot--earned' : 'win-star-slot--empty'
                     }`}
                     style={
                       {
-                        '--star-delay': `${slot * 140}ms`,
+                        '--star-delay': `${(slot - 1) * 180}ms`,
                       } as CSSProperties
                     }
                     aria-hidden="true"
@@ -206,17 +255,26 @@ export function WinModal({
             </div>
 
             <div className="stat-grid">
-              <div className="stat-tile">
+              <div
+                className="stat-tile win-stat-tile--pop"
+                style={{ '--tile-idx': 0 } as CSSProperties}
+              >
                 <span className="stat-value">{formatTime(game.elapsedSec)}</span>
                 <span className="stat-label">Time</span>
               </div>
-              <div className="stat-tile">
-                <span className="stat-value win-score-value">
+              <div
+                className="stat-tile win-stat-tile--pop"
+                style={{ '--tile-idx': 1 } as CSSProperties}
+              >
+                <span ref={scorePopRef} className="stat-value win-score-value">
                   {displayScore.toLocaleString()}
                 </span>
                 <span className="stat-label">Score</span>
               </div>
-              <div className="stat-tile">
+              <div
+                className="stat-tile win-stat-tile--pop"
+                style={{ '--tile-idx': 2 } as CSSProperties}
+              >
                 <span className="stat-value win-cheese-row">
                   {Array.from({ length: game.maxLives }, (_, i) => (
                     <CheeseWedgeIcon key={i} filled={i < game.lives} size={22} />
@@ -224,7 +282,10 @@ export function WinModal({
                 </span>
                 <span className="stat-label">Cheese Left</span>
               </div>
-              <div className="stat-tile">
+              <div
+                className="stat-tile win-stat-tile--pop"
+                style={{ '--tile-idx': 3 } as CSSProperties}
+              >
                 <span className="stat-value win-flawless-value">
                   {flawless ? (
                     <>
@@ -244,6 +305,7 @@ export function WinModal({
             {newlyUnlockedMice.length > 0 && (
               <div className="win-unlock-banner">
                 <div className="win-unlock-avatar">
+                  <span className="win-unlock-halo" aria-hidden="true" />
                   <MouseSvg mouse={newlyUnlockedMice[0]} celebrate />
                 </div>
                 <div>

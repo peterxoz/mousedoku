@@ -1,0 +1,763 @@
+/* ==========================================================================
+   Mousedoku v4 — Victory Choreography & Secondary Screens Polish
+   Zero layout shift · Pixel-exact centering · Reduced-motion safe
+   ========================================================================== */
+
+/* -------------------- 1. WinModal Victory Choreography -------------------- */
+
+.win-modal-card {
+  box-shadow:
+    0 24px 60px rgba(24, 16, 10, 0.3),
+    0 0 0 1px rgba(255, 206, 86, 0.25);
+}
+
+.win-star-slot {
+  position: relative;
+  --star-rest-y: 0px;
+  --star-rest-scale: 1;
+}
+
+.win-star-slot--center {
+  --star-rest-y: -6px;
+  --star-rest-scale: 1.22;
+  transform: translateY(var(--star-rest-y)) scale(var(--star-rest-scale));
+}
+
+.win-star-slot--earned {
+  color: #ffbe26;
+  filter: drop-shadow(0 6px 14px rgba(244, 168, 22, 0.62));
+  animation: v4WinStarSlam 0.52s cubic-bezier(0.22, 1.55, 0.36, 1) backwards;
+  animation-delay: var(--star-delay, 0ms);
+}
+
+.win-star-slot--earned::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(255, 212, 82, 0.88);
+  box-shadow: 0 0 14px rgba(255, 190, 38, 0.55);
+  opacity: 0;
+  pointer-events: none;
+  animation: v4WinStarImpactRing 0.52s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation-delay: calc(var(--star-delay, 0ms) + 150ms);
+}
+
+.win-score-value {
+  display: inline-block;
+  transform-origin: left center;
+  font-variant-numeric: tabular-nums;
+  will-change: transform;
+}
+
+.win-stat-tile--pop {
+  animation: v4WinStatTilePop 0.44s cubic-bezier(0.22, 1.45, 0.36, 1) backwards;
+  animation-delay: calc(180ms + var(--tile-idx, 0) * 65ms);
+}
+
+.win-unlock-banner {
+  position: relative;
+  box-shadow: 0 6px 18px rgba(244, 150, 28, 0.16);
+}
+
+.win-unlock-avatar {
+  position: relative;
+  isolation: isolate;
+}
+
+.win-unlock-avatar > :not(.win-unlock-halo) {
+  position: relative;
+  z-index: 1;
+}
+
+.win-unlock-halo {
+  position: absolute;
+  inset: -9px;
+  border-radius: 50%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle, rgba(255, 224, 114, 0.58) 0%, rgba(255, 186, 48, 0.18) 46%, transparent 72%),
+    repeating-conic-gradient(
+      from 0deg,
+      rgba(255, 206, 74, 0.44) 0deg 14deg,
+      transparent 14deg 30deg
+    );
+  -webkit-mask-image: radial-gradient(circle, black 34%, transparent 72%);
+  mask-image: radial-gradient(circle, black 34%, transparent 72%);
+  animation: v4UnlockSunburstSpin 12s linear infinite;
+}
+
+/* -------------------- 2. OutOfCheeseModal & TutorialModal -------------------- */
+
+.out-of-cheese-art {
+  position: relative;
+}
+
+.ooc-cheese-sparkles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.ooc-cheese-mote {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    #fffce0 0%,
+    #ffd454 55%,
+    rgba(255, 186, 38, 0) 100%
+  );
+  box-shadow: 0 0 8px rgba(255, 212, 74, 0.78);
+  opacity: 0;
+  pointer-events: none;
+  animation: v4OocCheeseMote 2.7s ease-in-out infinite;
+}
+
+.ooc-pill-shine-clip {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ooc-pill-gloss {
+  position: absolute;
+  top: 3px;
+  left: 16px;
+  right: 16px;
+  height: 40%;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0) 100%);
+  pointer-events: none;
+}
+
+.ooc-pill-sheen {
+  background: linear-gradient(
+    114deg,
+    transparent 18%,
+    rgba(255, 255, 255, 0.48) 48%,
+    rgba(255, 250, 224, 0.28) 56%,
+    transparent 74%
+  );
+  animation: v4OocSheenSweep 3.2s ease-in-out infinite;
+}
+
+.ooc-pill--primary {
+  box-shadow:
+    0 9px 22px rgba(55, 152, 232, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.ooc-free-badge--corner {
+  z-index: 2;
+}
+
+.tutorial-rule-card--stagger {
+  animation: v4TutorialCardIn 0.42s cubic-bezier(0.22, 1.4, 0.36, 1) backwards;
+  animation-delay: calc(80ms + var(--idx, 0) * 85ms);
+  transition:
+    transform 0.16s cubic-bezier(0.22, 1.4, 0.36, 1),
+    border-color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+
+.tutorial-rule-card--stagger:hover {
+  transform: translateY(-2px);
+  border-color: rgba(244, 150, 28, 0.42);
+  box-shadow: 0 5px 14px rgba(82, 52, 28, 0.08);
+}
+
+/* -------------------- 3. Mouse League Polish -------------------- */
+
+.league-figurine-primary {
+  will-change: transform;
+}
+
+.league-figurine-primary .league-figurine-wrap {
+  z-index: 2;
+}
+
+.league-pedestal-shimmer {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  width: 112px;
+  height: 26px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 0;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255, 226, 128, 0.56) 0%,
+    rgba(246, 180, 48, 0.24) 52%,
+    rgba(246, 180, 48, 0) 76%
+  );
+  background: radial-gradient(
+    ellipse at center,
+    color-mix(in srgb, var(--tier-accent, #f6b430) 32%, #ffe896) 0%,
+    color-mix(in srgb, var(--tier-accent, #f6b430) 24%, transparent) 54%,
+    transparent 76%
+  );
+  box-shadow:
+    0 0 0 1.5px rgba(255, 222, 126, 0.44),
+    0 4px 16px rgba(244, 168, 28, 0.32);
+  animation: v4PedestalShimmer 3s ease-in-out infinite;
+}
+
+.league-pedestal-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 2px 10px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 250, 220, 0.68);
+  opacity: 0.5;
+  animation: v4PedestalRingPulse 3s ease-in-out infinite;
+}
+
+.league-pedestal-shimmer--locked {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(182, 174, 166, 0.34) 0%,
+    rgba(156, 148, 140, 0.12) 55%,
+    transparent 78%
+  );
+  box-shadow: 0 0 0 1px rgba(176, 168, 160, 0.28);
+  opacity: 0.65;
+}
+
+.league-pedestal-shimmer--locked::after {
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.league-gift-wiggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transform-origin: center 82%;
+  animation: v4LeagueGiftWiggle 3.1s ease-in-out infinite;
+  animation-delay: var(--gift-delay, 0s);
+}
+
+.league-arrow-btn {
+  transition:
+    transform 0.16s cubic-bezier(0.22, 1.5, 0.36, 1),
+    box-shadow 0.16s ease,
+    background-color 0.14s ease;
+}
+
+.league-arrow-btn:not(:disabled):hover {
+  transform: scale(1.08);
+}
+
+.league-arrow-btn:not(:disabled):active {
+  transform: scale(0.9);
+}
+
+.league-row {
+  transition:
+    transform 0.16s cubic-bezier(0.22, 1.4, 0.36, 1),
+    box-shadow 0.16s ease;
+}
+
+.league-row:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(72, 46, 24, 0.08);
+}
+
+/* -------------------- 4. Daily Streak Polish -------------------- */
+
+.streak-emblem-aura {
+  position: absolute;
+  width: 158px;
+  height: 158px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 0;
+  background: radial-gradient(
+    circle,
+    rgba(255, 208, 78, 0.52) 0%,
+    rgba(248, 152, 28, 0.24) 46%,
+    rgba(248, 152, 28, 0) 74%
+  );
+  filter: blur(6px);
+  animation: v4StreakAuraPulse 2.8s ease-in-out infinite;
+}
+
+.streak-emblem-wrap {
+  position: relative;
+  z-index: 1;
+}
+
+.streak-big-number--pop {
+  display: inline-block;
+  transform-origin: center center;
+  animation: v4StreakNumberPop 0.56s cubic-bezier(0.22, 1.55, 0.36, 1) backwards;
+}
+
+.streak-day-circle:not(:disabled) {
+  transition:
+    transform 0.16s cubic-bezier(0.22, 1.5, 0.36, 1),
+    box-shadow 0.16s ease,
+    filter 0.14s ease;
+}
+
+.streak-day-circle:not(:disabled):hover {
+  transform: translateY(-2px) scale(1.08);
+  filter: brightness(1.04);
+}
+
+.streak-day-circle:not(:disabled):active {
+  transform: scale(0.88);
+}
+
+.streak-day-circle--done:hover {
+  box-shadow: 0 6px 14px rgba(244, 144, 20, 0.48);
+}
+
+.streak-day-circle--today {
+  animation: v4StreakTodayInvite 2.2s ease-in-out infinite;
+}
+
+/* -------------------- 5. Campaign & QuickPlay Tactile Craft -------------------- */
+
+.chapter-tab {
+  transition:
+    transform 0.16s cubic-bezier(0.22, 1.5, 0.36, 1),
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.chapter-tab:hover {
+  transform: translateY(-1px);
+  border-color: rgba(244, 150, 28, 0.55);
+}
+
+.chapter-tab:active {
+  transform: scale(0.93);
+}
+
+.chapter-tab--active {
+  box-shadow: 0 3px 10px rgba(244, 150, 28, 0.18);
+}
+
+.level-tile {
+  transition:
+    transform 0.16s cubic-bezier(0.22, 1.5, 0.36, 1),
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.level-tile:hover {
+  transform: translateY(-2px) scale(1.03);
+  box-shadow: 0 5px 12px rgba(72, 46, 24, 0.1);
+}
+
+.level-tile:active {
+  transform: scale(0.92);
+}
+
+.level-tile--current {
+  box-shadow: 0 0 0 2px rgba(244, 150, 28, 0.24);
+}
+
+.level-tile--pure-glow {
+  position: relative;
+  overflow: hidden;
+  border-color: #eab332;
+  background: linear-gradient(155deg, #fffdf0 0%, #f4f9e8 52%, #fff3ca 100%);
+  box-shadow:
+    0 3px 10px rgba(234, 168, 32, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+.level-tile--pure-glow::after {
+  content: '';
+  position: absolute;
+  inset: -40% -60%;
+  background: linear-gradient(
+    115deg,
+    transparent 34%,
+    rgba(255, 232, 148, 0.58) 50%,
+    transparent 66%
+  );
+  transform: translateX(-120%);
+  pointer-events: none;
+  animation: v4PureTileGlint 4.6s ease-in-out infinite;
+  animation-delay: calc(var(--tile-delay, 0ms) * 8);
+}
+
+[data-theme='midnight'] .level-tile--pure-glow {
+  background: linear-gradient(155deg, #333622 0%, #3d341a 100%);
+  border-color: #d69d24;
+  box-shadow: 0 3px 10px rgba(214, 157, 36, 0.24);
+}
+
+/* QuickPlay difficulty cards, size chips & Golden Cheese radiance */
+.diff-card {
+  transition:
+    transform 0.16s cubic-bezier(0.22, 1.5, 0.36, 1),
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    box-shadow 0.16s ease;
+}
+
+.diff-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 14px rgba(72, 46, 24, 0.09);
+}
+
+.diff-card:active {
+  transform: scale(0.96);
+}
+
+.diff-card--selected {
+  box-shadow: 0 4px 14px rgba(244, 150, 28, 0.18);
+}
+
+.size-chip {
+  transition:
+    transform 0.16s cubic-bezier(0.22, 1.5, 0.36, 1),
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    color 0.14s ease,
+    box-shadow 0.15s ease;
+}
+
+.size-chip:hover {
+  transform: translateY(-1px);
+  border-color: rgba(244, 150, 28, 0.55);
+}
+
+.size-chip:active {
+  transform: scale(0.92);
+}
+
+.size-chip--active {
+  box-shadow: 0 4px 12px rgba(244, 150, 28, 0.28);
+}
+
+.golden-mode-cheese-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 0.24s cubic-bezier(0.22, 1.5, 0.36, 1), filter 0.24s ease;
+}
+
+.golden-mode-cheese-icon--lit {
+  transform: scale(1.1) rotate(-5deg);
+  filter: drop-shadow(0 0 10px rgba(255, 194, 38, 0.72));
+}
+
+.golden-mode-card--radiant {
+  border-color: #ef990e;
+  box-shadow:
+    0 8px 24px rgba(242, 162, 24, 0.42),
+    0 0 0 3px rgba(255, 206, 72, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  animation: v4GoldenRadiance 2.4s ease-in-out infinite;
+}
+
+.golden-mode-card--radiant .golden-mode-shimmer {
+  background: linear-gradient(
+    115deg,
+    transparent 18%,
+    rgba(255, 255, 255, 0.66) 48%,
+    rgba(255, 232, 146, 0.44) 58%,
+    transparent 74%
+  );
+  animation-duration: 2.35s;
+}
+
+.quick-play--golden .btn--golden {
+  box-shadow:
+    0 3px 0 #b86a04,
+    0 8px 20px rgba(242, 162, 24, 0.42);
+}
+
+[data-theme='midnight'] .golden-mode-card--radiant {
+  border-color: #f4b232;
+  box-shadow:
+    0 8px 24px rgba(242, 162, 24, 0.34),
+    0 0 0 2.5px rgba(255, 200, 66, 0.24);
+}
+
+/* -------------------- 6. Tactile Spring Craft Floor -------------------- */
+
+.btn,
+.soft-pill-btn,
+.sheet-close-btn {
+  transition:
+    transform 0.15s cubic-bezier(0.22, 1.5, 0.36, 1),
+    filter 0.14s ease,
+    box-shadow 0.15s ease,
+    background-color 0.14s ease;
+}
+
+.btn:not(:disabled):active,
+.soft-pill-btn:not(:disabled):active {
+  transform: scale(0.94);
+}
+
+.sheet-close-btn:active {
+  transform: translateY(-50%) scale(0.9);
+}
+
+/* -------------------- 7. v4 Keyframes -------------------- */
+
+@keyframes v4WinStarSlam {
+  0% {
+    opacity: 0;
+    transform: translateY(calc(var(--star-rest-y, 0px) - 24px))
+      scale(calc(var(--star-rest-scale, 1) * 0.2)) rotate(-36deg);
+  }
+  34% {
+    opacity: 1;
+    transform: translateY(calc(var(--star-rest-y, 0px) + 3px))
+      scale(calc(var(--star-rest-scale, 1) * 1.34)) rotate(10deg);
+  }
+  68% {
+    opacity: 1;
+    transform: translateY(calc(var(--star-rest-y, 0px) - 2px))
+      scale(calc(var(--star-rest-scale, 1) * 0.94)) rotate(-4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(var(--star-rest-y, 0px)) scale(var(--star-rest-scale, 1)) rotate(0deg);
+  }
+}
+
+@keyframes v4WinStarImpactRing {
+  0% {
+    opacity: 0.92;
+    transform: scale(0.45);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.62);
+  }
+}
+
+@keyframes v4WinStatTilePop {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.88);
+  }
+  66% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes v4UnlockSunburstSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes v4OocCheeseMote {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.5);
+  }
+  26% {
+    opacity: 0.92;
+    transform: translate3d(3px, -8px, 0) scale(1.15);
+  }
+  68% {
+    opacity: 0.7;
+    transform: translate3d(-4px, -24px, 0) scale(0.92);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(2px, -38px, 0) scale(0.4);
+  }
+}
+
+@keyframes v4OocSheenSweep {
+  0%,
+  56% {
+    transform: translateX(-135%);
+  }
+  88%,
+  100% {
+    transform: translateX(135%);
+  }
+}
+
+@keyframes v4TutorialCardIn {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.94);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes v4PedestalShimmer {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: translateX(-50%) scale(0.96, 0.95);
+  }
+  50% {
+    opacity: 1;
+    transform: translateX(-50%) scale(1.05, 1.04);
+  }
+}
+
+@keyframes v4PedestalRingPulse {
+  0%,
+  100% {
+    opacity: 0.32;
+    transform: scale(0.94);
+  }
+  50% {
+    opacity: 0.82;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes v4LeagueGiftWiggle {
+  0%,
+  72%,
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+  78% {
+    transform: rotate(-9deg) scale(1.08);
+  }
+  84% {
+    transform: rotate(9deg) scale(1.08);
+  }
+  90% {
+    transform: rotate(-5deg) scale(1.03);
+  }
+  95% {
+    transform: rotate(3deg) scale(1.01);
+  }
+}
+
+@keyframes v4StreakAuraPulse {
+  0%,
+  100% {
+    opacity: 0.65;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+@keyframes v4StreakNumberPop {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.45);
+  }
+  58% {
+    opacity: 1;
+    transform: translateY(-3px) scale(1.16);
+  }
+  82% {
+    transform: translateY(1px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes v4StreakTodayInvite {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(244, 144, 20, 0.28);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(244, 144, 20, 0);
+  }
+}
+
+@keyframes v4PureTileGlint {
+  0%,
+  68% {
+    transform: translateX(-125%);
+  }
+  92%,
+  100% {
+    transform: translateX(135%);
+  }
+}
+
+@keyframes v4GoldenRadiance {
+  0%,
+  100% {
+    box-shadow:
+      0 7px 20px rgba(242, 162, 24, 0.36),
+      0 0 0 2px rgba(255, 206, 72, 0.24),
+      inset 0 1px 0 rgba(255, 255, 255, 0.68);
+  }
+  50% {
+    box-shadow:
+      0 10px 28px rgba(242, 162, 24, 0.54),
+      0 0 0 4px rgba(255, 206, 72, 0.42),
+      inset 0 1px 0 rgba(255, 255, 255, 0.84);
+  }
+}
+
+/* -------------------- 8. Reduced Motion Safeguards -------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .win-star-slot--earned,
+  .win-star-slot--earned::after,
+  .win-stat-tile--pop,
+  .win-unlock-halo,
+  .ooc-cheese-mote,
+  .ooc-pill-sheen,
+  .tutorial-rule-card--stagger,
+  .league-pedestal-shimmer,
+  .league-pedestal-shimmer::after,
+  .league-gift-wiggle,
+  .streak-emblem-aura,
+  .streak-big-number--pop,
+  .streak-day-circle--today,
+  .level-tile--pure-glow::after,
+  .golden-mode-card--radiant,
+  .golden-mode-card--radiant .golden-mode-shimmer {
+    animation: none !important;
+  }
+
+  .win-stat-tile--pop,
+  .tutorial-rule-card--stagger,
+  .streak-big-number--pop {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .ooc-cheese-mote,
+  .win-star-slot--earned::after,
+  .level-tile--pure-glow::after {
+    opacity: 0 !important;
+  }
+}

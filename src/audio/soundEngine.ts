@@ -109,6 +109,9 @@ const SWIPE_PENTATONIC = [
 const COMBO_SCALE = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5] as const;
 const BOARD_DROP_SCALE = [440.0, 523.25, 587.33, 659.25, 783.99, 1046.5] as const;
 const REVEAL_HARP_SCALE = [523.25, 587.33, 659.25, 783.99, 880.0, 987.77, 1174.66, 1318.51] as const;
+const REGION_ORB_PENTATONIC = [
+  523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98,
+] as const;
 
 function getNowMs(): number {
   if (typeof performance !== 'undefined' && typeof performance.now === 'function') {
@@ -1117,6 +1120,280 @@ class SoundEngine {
 
     this.playMouseSqueak('cheer', 0.26);
     haptics.win();
+  }
+
+  /**
+   * Ascending crystal bell / celesta chimes for WinModal 3-star slam:
+   * - starIndex 1: C5 + G5
+   * - starIndex 2: E5 + B5
+   * - starIndex 3: G5 + C6 + E6 bright sparkle chord
+   */
+  public playStarChime(starIndex: number): void {
+    const safeStar = Number.isFinite(starIndex) ? Math.max(1, Math.min(3, Math.round(starIndex))) : 1;
+
+    if (this.sfxEnabled) {
+      if (safeStar === 1) {
+        this.playMarimba(523.25, {
+          duration: 0.22,
+          volume: 0.064,
+          cutoff: 3600,
+          malletBrightness: 0.2,
+        });
+        this.playCelesta(523.25, {
+          duration: 0.42,
+          volume: 0.072,
+          cutoff: 5400,
+          shimmer: 0.28,
+        });
+        this.playCelesta(783.99, {
+          duration: 0.48,
+          volume: 0.064,
+          startOffset: 0.036,
+          cutoff: 5800,
+          shimmer: 0.32,
+        });
+      } else if (safeStar === 2) {
+        this.playMarimba(659.25, {
+          duration: 0.24,
+          volume: 0.068,
+          cutoff: 3900,
+          malletBrightness: 0.22,
+        });
+        this.playCelesta(659.25, {
+          duration: 0.46,
+          volume: 0.076,
+          cutoff: 5600,
+          shimmer: 0.3,
+        });
+        this.playCelesta(987.77, {
+          duration: 0.54,
+          volume: 0.068,
+          startOffset: 0.036,
+          cutoff: 6000,
+          shimmer: 0.34,
+        });
+        this.playCelesta(1318.51, {
+          duration: 0.38,
+          volume: 0.026,
+          startOffset: 0.068,
+          cutoff: 6400,
+          shimmer: 0.26,
+        });
+      } else {
+        // 3rd star: shimmering G5 + C6 + E6 sparkle chord with airy glitter crown
+        this.playNoiseBurst({
+          duration: 0.085,
+          volume: 0.016,
+          filterType: 'highpass',
+          freqStart: 3200,
+          freqEnd: 5600,
+          q: 0.9,
+          attack: 0.012,
+        });
+        this.playMarimba(1046.5, {
+          duration: 0.3,
+          volume: 0.072,
+          cutoff: 4200,
+          malletBrightness: 0.24,
+        });
+        this.playCelesta(783.99, {
+          duration: 0.56,
+          volume: 0.07,
+          startOffset: 0,
+          cutoff: 6000,
+          shimmer: 0.32,
+        });
+        this.playCelesta(1046.5, {
+          duration: 0.64,
+          volume: 0.076,
+          startOffset: 0.032,
+          cutoff: 6200,
+          shimmer: 0.35,
+        });
+        this.playCelesta(1318.51, {
+          duration: 0.72,
+          volume: 0.07,
+          startOffset: 0.064,
+          cutoff: 6600,
+          shimmer: 0.38,
+        });
+        this.playCelesta(1567.98, {
+          duration: 0.54,
+          volume: 0.03,
+          startOffset: 0.1,
+          cutoff: 6800,
+          shimmer: 0.28,
+        });
+      }
+    }
+
+    haptics.tap();
+  }
+
+  /**
+   * Playful 4-note wooden marimba + celesta wink (C5 -> E5 -> G5 -> C6)
+   * for tapping the Home "MOUSE DOKU" logo.
+   */
+  public playLogoJingle(): void {
+    if (this.sfxEnabled) {
+      const notes = [523.25, 659.25, 783.99, 1046.5] as const;
+      const offsets = [0, 0.062, 0.124, 0.194] as const;
+
+      notes.forEach((freq, i) => {
+        const isLast = i === notes.length - 1;
+        this.playMarimba(freq, {
+          duration: isLast ? 0.34 : 0.15,
+          volume: 0.068 + i * 0.006,
+          startOffset: offsets[i] ?? i * 0.064,
+          cutoff: 3200 + i * 320,
+          malletBrightness: 0.22,
+        });
+      });
+
+      // Sparkling celesta wink on the top notes
+      this.playCelesta(783.99, {
+        duration: 0.22,
+        volume: 0.032,
+        startOffset: 0.132,
+        cutoff: 5200,
+        shimmer: 0.26,
+      });
+      this.playCelesta(1046.5, {
+        duration: 0.42,
+        volume: 0.064,
+        startOffset: 0.194,
+        cutoff: 5800,
+        shimmer: 0.32,
+      });
+      this.playCelesta(1318.51, {
+        duration: 0.36,
+        volume: 0.032,
+        startOffset: 0.224,
+        cutoff: 6200,
+        shimmer: 0.28,
+      });
+    }
+
+    this.playMouseSqueak('happy', 0.19, 1.14);
+    haptics.tap();
+  }
+
+  /**
+   * Sparkling celesta ping pitched gently up a major pentatonic scale by `solvedCount`
+   * when a solved region's golden orb lands in the top tray.
+   */
+  public playRegionOrbLand(solvedCount = 1): void {
+    if (!this.sfxEnabled) return;
+
+    const safeCount = Number.isFinite(solvedCount) ? Math.max(1, Math.floor(solvedCount)) : 1;
+    const idx = Math.min(safeCount - 1, REGION_ORB_PENTATONIC.length - 1);
+    const freq = REGION_ORB_PENTATONIC[idx] ?? 523.25;
+
+    // Delicate wooden slot-click seat
+    this.playWoodblock(Math.min(freq * 1.15, 1550), {
+      duration: 0.032,
+      volume: 0.022,
+      endFreq: Math.min(freq, 1320),
+      clickGain: 0.008,
+    });
+
+    // Primary crystal celesta ping + sparkling fifth glint
+    this.playCelesta(freq, {
+      duration: 0.36,
+      volume: 0.064,
+      cutoff: 5600,
+      shimmer: 0.32,
+    });
+    this.playCelesta(Math.min(freq * 1.5, 2349.32), {
+      duration: 0.3,
+      volume: 0.028,
+      startOffset: 0.032,
+      cutoff: 6200,
+      shimmer: 0.28,
+    });
+  }
+
+  /**
+   * Warm shimmering harmonic chord bloom layered softly for `combo >= 3`
+   * (and even richer harmonic radiance at `combo >= 5`).
+   */
+  public playComboFever(combo: number): void {
+    if (!this.sfxEnabled) return;
+
+    const safeCombo = Number.isFinite(combo) ? Math.floor(combo) : 0;
+    if (safeCombo < 3) return;
+
+    // Warm rising pad chord bed (C5 - E5 - G5) that layers softly under playPlaceMouse
+    this.playWarmPadNote(523.25, 0.56, 0.034, 0.02, {
+      type: 'sine',
+      cutoffStart: 1200,
+      cutoffEnd: 2400,
+      attack: 0.045,
+    });
+    this.playWarmPadNote(659.25, 0.58, 0.028, 0.045, {
+      type: 'triangle',
+      cutoffStart: 1400,
+      cutoffEnd: 2600,
+      attack: 0.05,
+    });
+    this.playWarmPadNote(783.99, 0.62, 0.026, 0.07, {
+      type: 'sine',
+      cutoffStart: 1600,
+      cutoffEnd: 2800,
+      attack: 0.05,
+    });
+
+    // Shimmering celesta halo
+    this.playCelesta(1046.5, {
+      duration: 0.44,
+      volume: 0.034,
+      startOffset: 0.055,
+      cutoff: 5200,
+      shimmer: 0.34,
+    });
+    this.playCelesta(1318.51, {
+      duration: 0.48,
+      volume: 0.028,
+      startOffset: 0.095,
+      cutoff: 5600,
+      shimmer: 0.36,
+    });
+
+    // Fever tier (combo >= 5): deeper warm chord body + golden high-9th sparkle cascade
+    if (safeCombo >= 5) {
+      this.playWarmPadNote(261.63, 0.72, 0.032, 0.015, {
+        type: 'sine',
+        cutoffStart: 780,
+        cutoffEnd: 1350,
+        attack: 0.055,
+      });
+      this.playWarmPadNote(392.0, 0.68, 0.024, 0.035, {
+        type: 'triangle',
+        cutoffStart: 960,
+        cutoffEnd: 1680,
+        attack: 0.055,
+      });
+      this.playNoiseBurst({
+        duration: 0.14,
+        volume: 0.013,
+        startOffset: 0.04,
+        filterType: 'highpass',
+        freqStart: 3000,
+        freqEnd: 5800,
+        q: 0.85,
+        attack: 0.03,
+      });
+      const crown = [1174.66, 1567.98, 2093.0] as const;
+      crown.forEach((freq, i) => {
+        this.playCelesta(freq, {
+          duration: 0.52 + i * 0.05,
+          volume: 0.026 - i * 0.002,
+          startOffset: 0.08 + i * 0.038,
+          cutoff: 6400,
+          shimmer: 0.38,
+        });
+      });
+    }
   }
 }
 

@@ -216,9 +216,27 @@ export interface FxElementExtra {
   label?: string;
 }
 
+export type FxTrailVariant = 'orb' | 'sweep' | 'star';
+
+export interface FxTrailOptions {
+  color?: string;
+  duration?: number;
+  variant?: FxTrailVariant;
+}
+
 export type FxEvent =
   | ({ type: 'burst' } & FxBurstOptions)
-  | { type: 'confetti-cannon' };
+  | { type: 'confetti-cannon' }
+  | {
+      type: 'trail';
+      fromX: number;
+      fromY: number;
+      toX: number;
+      toY: number;
+      color?: string;
+      duration?: number;
+      variant?: 'orb' | 'sweep' | 'star';
+    };
 
 export type FxListener = (event: FxEvent) => void;
 
@@ -277,6 +295,56 @@ export function emitFxFromElement(
       y: rect.top + rect.height * 0.5,
       kind,
       ...extra,
+    });
+  } catch {
+    // Ignore detached or non-DOM element errors
+  }
+}
+
+export function emitFxTrail(
+  fromEl: Element | null | undefined,
+  toEl: Element | null | undefined,
+  opts?: { color?: string; duration?: number; variant?: 'orb' | 'sweep' | 'star' },
+): void {
+  if (
+    !fromEl ||
+    !toEl ||
+    typeof fromEl.getBoundingClientRect !== 'function' ||
+    typeof toEl.getBoundingClientRect !== 'function'
+  ) {
+    return;
+  }
+  try {
+    const fromRect = fromEl.getBoundingClientRect();
+    const toRect = toEl.getBoundingClientRect();
+    if (
+      (fromRect.width <= 0 && fromRect.height <= 0) ||
+      (toRect.width <= 0 && toRect.height <= 0)
+    ) {
+      return;
+    }
+
+    const fromX = fromRect.left + fromRect.width * 0.5;
+    const fromY = fromRect.top + fromRect.height * 0.5;
+    const toX = toRect.left + toRect.width * 0.5;
+    const toY = toRect.top + toRect.height * 0.5;
+
+    if (
+      !Number.isFinite(fromX) ||
+      !Number.isFinite(fromY) ||
+      !Number.isFinite(toX) ||
+      !Number.isFinite(toY)
+    ) {
+      return;
+    }
+
+    fxBus.emit({
+      type: 'trail',
+      fromX,
+      fromY,
+      toX,
+      toY,
+      ...opts,
     });
   } catch {
     // Ignore detached or non-DOM element errors

@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { soundEngine } from '../audio/soundEngine';
 import { getPremadeMeta, PREMADE_COUNT } from '../data/campaign';
 import type { CampaignRecord } from '../state/storage';
+import { emitFxFromElement } from '../utils/haptics';
 import { StarIcon } from './CheeseIcons';
 
 interface CampaignViewProps {
@@ -26,6 +27,25 @@ const PREMADE_CHAPTERS: Chapter[] = [
   { id: 'ch4', label: '186–250 · Impossible', start: 186, end: 250, subtitle: '9×9 & 10×10 Pure Logic' },
   { id: 'endless', label: '251+ · Endless', start: 251, end: 300, subtitle: 'Unlimited Non-Repeating' },
 ];
+
+function popSpring(el: HTMLElement | null) {
+  if (
+    !el ||
+    typeof el.animate !== 'function' ||
+    (typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+  ) {
+    return;
+  }
+  el.animate(
+    [
+      { transform: 'scale(0.94)' },
+      { transform: 'scale(1.06)', offset: 0.52 },
+      { transform: 'scale(1)' },
+    ],
+    { duration: 260, easing: 'cubic-bezier(0.22, 1.5, 0.36, 1)' },
+  );
+}
 
 export function CampaignView({
   highestCompleted,
@@ -73,8 +93,9 @@ export function CampaignView({
           id="btn-play-next-campaign"
           type="button"
           className="btn btn--primary btn--sm"
-          onClick={() => {
+          onClick={(e) => {
             soundEngine.playButtonTap();
+            emitFxFromElement(e.currentTarget, 'button');
             onSelectLevel(nextLevel);
           }}
         >
@@ -90,8 +111,9 @@ export function CampaignView({
             role="tab"
             aria-selected={activeChapterId === ch.id}
             className={`chapter-tab ${activeChapterId === ch.id ? 'chapter-tab--active' : ''}`}
-            onClick={() => {
+            onClick={(e) => {
               soundEngine.playButtonTap();
+              popSpring(e.currentTarget);
               setActiveChapterId(ch.id);
             }}
           >
@@ -141,11 +163,19 @@ export function CampaignView({
               id={`campaign-level-${num}`}
               type="button"
               className={`level-tile level-tile--stagger ${rec ? 'level-tile--done' : ''} ${
-                !rec && isCurrent ? 'level-tile--current' : ''
-              }`}
-              style={{ '--tile-delay': `${Math.min(idx * 10, 220)}ms` } as React.CSSProperties}
-              onClick={() => {
+                rec?.flawless ? 'level-tile--pure-glow' : ''
+              } ${!rec && isCurrent ? 'level-tile--current' : ''}`}
+              style={{ '--tile-delay': `${Math.min(idx * 10, 220)}ms` } as CSSProperties}
+              onClick={(e) => {
                 soundEngine.playButtonTap();
+                if (rec?.flawless) {
+                  emitFxFromElement(e.currentTarget, 'mouse', {
+                    color: '#FFBE26',
+                    count: 8,
+                  });
+                } else {
+                  emitFxFromElement(e.currentTarget, 'button');
+                }
                 onSelectLevel(num);
               }}
               title={meta?.title ? `Level ${num}: ${meta.title}` : `Play Level ${num}`}

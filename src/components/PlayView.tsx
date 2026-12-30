@@ -127,15 +127,29 @@ export function PlayView({
       return;
     }
     if (game.lastEvent === 'place-mouse' || game.lastEvent === 'win') {
-      el.animate(
-        [
-          { transform: 'translateY(0) scale(1)' },
-          { transform: 'translateY(-9px) scale(1.06, 0.96)', offset: 0.4 },
-          { transform: 'translateY(1px) scale(0.98, 1.02)', offset: 0.75 },
-          { transform: 'translateY(0) scale(1)' },
-        ],
-        { duration: 420, easing: 'cubic-bezier(0.22, 1.45, 0.36, 1)' },
-      );
+      if (game.combo >= 3) {
+        el.animate(
+          [
+            { transform: 'translateY(0) rotate(0deg) scale(1)' },
+            { transform: 'translateY(-13px) rotate(-10deg) scale(1.1, 0.94)', offset: 0.22 },
+            { transform: 'translateY(1px) rotate(4deg) scale(0.95, 1.06)', offset: 0.44 },
+            { transform: 'translateY(-15px) rotate(12deg) scale(1.13, 0.93)', offset: 0.68 },
+            { transform: 'translateY(1px) rotate(-3deg) scale(0.97, 1.03)', offset: 0.86 },
+            { transform: 'translateY(0) rotate(0deg) scale(1)' },
+          ],
+          { duration: 640, easing: 'cubic-bezier(0.22, 1.42, 0.36, 1)' },
+        );
+      } else {
+        el.animate(
+          [
+            { transform: 'translateY(0) scale(1)' },
+            { transform: 'translateY(-10px) scale(1.07, 0.95)', offset: 0.4 },
+            { transform: 'translateY(1px) scale(0.97, 1.03)', offset: 0.75 },
+            { transform: 'translateY(0) scale(1)' },
+          ],
+          { duration: 420, easing: 'cubic-bezier(0.22, 1.45, 0.36, 1)' },
+        );
+      }
     } else if (game.lastEvent === 'mistake' || game.lastEvent === 'lose') {
       el.animate(
         [
@@ -147,7 +161,7 @@ export function PlayView({
         { duration: 380, easing: 'ease' },
       );
     }
-  }, [game.eventSeq, game.lastEvent]);
+  }, [game.combo, game.eventSeq, game.lastEvent]);
 
   const showIntroBanner =
     hasIntroBanner && dismissedIntroKey !== introKey && game.status === 'playing';
@@ -336,7 +350,12 @@ export function PlayView({
           )}
 
           {!isDaily && (
-            <div ref={peekWrapRef} className="peeking-mouse-anchor">
+            <div
+              ref={peekWrapRef}
+              className={`peeking-mouse-anchor peeking-mouse-anchor--alive ${
+                game.status === 'won' ? 'peeking-mouse-anchor--won' : ''
+              }`}
+            >
               <button
                 type="button"
                 className="peeking-mouse-btn"

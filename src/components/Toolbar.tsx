@@ -33,8 +33,10 @@ export function Toolbar({ game, settings, dispatch, updateSettings }: ToolbarPro
   const sweepIconRef = useRef<HTMLSpanElement | null>(null);
   const undoIconRef = useRef<HTMLSpanElement | null>(null);
 
+  const shouldInviteHint = !disabled && game.lastError !== null;
+
   const animateToolIcon = (
-    el: HTMLSpanElement | null,
+    el: HTMLElement | null,
     keyframes: Keyframe[],
     duration: number,
     easing: string,
@@ -49,8 +51,21 @@ export function Toolbar({ game, settings, dispatch, updateSettings }: ToolbarPro
     el.animate(keyframes, { duration, easing });
   };
 
-  const triggerPulse = (key: keyof typeof pulseSeq) => {
+  const triggerPulse = (key: keyof typeof pulseSeq, btnEl?: HTMLElement | null) => {
     setPulseSeq((prev) => ({ ...prev, [key]: prev[key] + 1 }));
+    if (btnEl) {
+      animateToolIcon(
+        btnEl,
+        [
+          { transform: 'scale(0.9) translateY(2px)' },
+          { transform: 'scale(1.07) translateY(-2px)', offset: 0.52 },
+          { transform: 'scale(0.985) translateY(0)', offset: 0.8 },
+          { transform: 'scale(1) translateY(0)' },
+        ],
+        340,
+        'cubic-bezier(0.22, 1.48, 0.36, 1)',
+      );
+    }
     if (key === 'reveal') {
       animateToolIcon(
         revealIconRef.current,
@@ -110,10 +125,10 @@ export function Toolbar({ game, settings, dispatch, updateSettings }: ToolbarPro
         <button
           id="btn-reveal"
           type="button"
-          className="circle-tool circle-tool--elevated circle-tool--reveal"
+          className="circle-tool circle-tool--elevated circle-tool--reveal circle-tool--gleam"
           disabled={disabled}
           onClick={(e) => {
-            triggerPulse('reveal');
+            triggerPulse('reveal', e.currentTarget);
             soundEngine.playReveal();
             emitFxFromElement(e.currentTarget, 'reveal');
             dispatch({ type: 'USE_CHEESE_REVEAL', autoX: settings.autoX });
@@ -133,12 +148,12 @@ export function Toolbar({ game, settings, dispatch, updateSettings }: ToolbarPro
         <button
           id="btn-hint"
           type="button"
-          className={`circle-tool circle-tool--elevated circle-tool--hint ${
+          className={`circle-tool circle-tool--elevated circle-tool--hint circle-tool--gleam ${
             game.activeHint ? 'circle-tool--active' : ''
-          }`}
+          } ${shouldInviteHint ? 'circle-tool--invite' : ''}`}
           disabled={disabled}
           onClick={(e) => {
-            triggerPulse('hint');
+            triggerPulse('hint', e.currentTarget);
             emitFxFromElement(e.currentTarget, 'hint');
             dispatch({ type: 'SHOW_SMART_HINT' });
           }}
@@ -160,7 +175,7 @@ export function Toolbar({ game, settings, dispatch, updateSettings }: ToolbarPro
           className="circle-tool circle-tool--elevated circle-tool--sweep"
           disabled={disabled}
           onClick={(e) => {
-            triggerPulse('sweep');
+            triggerPulse('sweep', e.currentTarget);
             emitFxFromElement(e.currentTarget, 'sweep');
             dispatch({ type: 'USE_WHISKER_SWEEP' });
           }}
@@ -182,7 +197,7 @@ export function Toolbar({ game, settings, dispatch, updateSettings }: ToolbarPro
           className="circle-tool circle-tool--elevated circle-tool--undo"
           disabled={disabled || game.history.length === 0}
           onClick={(e) => {
-            triggerPulse('undo');
+            triggerPulse('undo', e.currentTarget);
             emitFxFromElement(e.currentTarget, 'undo');
             dispatch({ type: 'UNDO' });
           }}

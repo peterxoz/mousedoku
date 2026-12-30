@@ -5,7 +5,7 @@ import { THEME_PALETTES } from '../data/palettes';
 import type { Coord } from '../engine/types';
 import type { GameAction, GameState } from '../state/gameReducer';
 import type { UserSettings } from '../state/storage';
-import { emitFxConfettiCannon, emitFxFromElement, haptics } from '../utils/haptics';
+import { emitFxConfettiCannon, emitFxFromElement, emitFxTrail, haptics } from '../utils/haptics';
 import { RegionProgressMouse } from './MousedokuArt';
 import { MouseSvg } from './MouseSvg';
 import { RegionPattern } from './RegionPattern';
@@ -21,6 +21,13 @@ interface BoardProps {
 const SPARKLE_ANGLES = [0, 45, 90, 135, 180, 225, 270, 315];
 const LONG_PRESS_MS = 380;
 const LONG_PRESS_MOVE_TOLERANCE_PX = 10;
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+  );
+}
 
 export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: BoardProps) {
   const {
@@ -44,6 +51,7 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
   const equippedMouse = getMouseById(settings.equippedMouseId);
 
   const boardGridRef = useRef<HTMLDivElement | null>(null);
+  const regionTrayRef = useRef<HTMLDivElement | null>(null);
   const fxTimersRef = useRef<Set<number>>(new Set());
 
   const scheduleFx = useCallback((fn: () => void, delayMs: number) => {
@@ -74,6 +82,31 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
     );
   }, []);
 
+  // Solved regions flip to mouse faces and sort to the front of the docked tray
+  const regionProgress = useMemo(() => {
+    const solvedRegs = new Set<number>();
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        if (cells[r][c] === 'mouse') {
+          solvedRegs.add(puzzle.regions[r][c]);
+        }
+      }
+    }
+    const items = Array.from({ length: n }, (_, reg) => ({
+      reg,
+      solved: solvedRegs.has(reg),
+      color: palette.regionColors[reg % palette.regionColors.length],
+    }));
+    items.sort((a, b) => Number(b.solved) - Number(a.solved) || a.reg - b.reg);
+    return items;
+  }, [cells, n, palette.regionColors, puzzle.regions]);
+
+  const solvedRegionCount = useMemo(
+    () => regionProgress.reduce((acc, item) => acc + (item.solved ? 1 : 0), 0),
+    [regionProgress],
+  );
+  const unsolvedCount = n - solvedRegionCount;
+
   // Dramatic raindrop gravity tile drop wave on new board or reset (~780ms, bottom-row-first)
   const enterKey = `${puzzle.id}-${boardAnimSeq ?? 1}`;
   const [settledEnterKey, setSettledEnterKey] = useState<string | null>(null);
@@ -101,7 +134,7 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
   }, [errorId]);
   const isBoardShaking = errorId !== null && settledShakeErrorId !== errorId;
 
-  // Orchestrate dramatic Canvas2D particle bursts & haptics on every reducer event
+  // Orchestrate dramatic Canvas2D particle bursts, trails, kinetic recoil & haptics on every reducer event
   const lastFxSeqRef = useRef(eventSeq);
   useEffect(() => {
     if (eventSeq === lastFxSeqRef.current) return;
@@ -112,8 +145,11 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
 
     if (lastEvent === 'place-mouse' || lastEvent === 'win') {
       if (lastPlacedCell) {
-        const el = getCellEl(lastPlacedCell.row, lastPlacedCell.col);
-        const regColor = getRegionColor(lastPlacedCell.row, lastPlacedCell.col);
+        const pr = lastPlacedCell.row;
+        const pc = lastPlacedCell.col;
+        const placedReg = puzzle.regions[pr][pc];
+        const el = getCellEl(pr, pc);
+        const regColor = getRegionColor(pr, pc);
         const isRevealed = lastEarnedPoints === 0 && game.combo === 0;
 
         if (isRevealed) {
@@ -136,6 +172,86 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
             label,
           });
           haptics.placeMouse(combo);
+          if (lastEvent === 'place-mouse' && combo >= 3) {
+            soundEngine.playComboFever(combo);
+          }
+        }
+
+        // Kinetic Neighbor Recoil Shockwave via WAAPI (zero re-renders, zero remounts)
+        if (!prefersReducedMotion()) {
+          const minR = Math.max(0, pr - 3);
+          const maxR = Math.min(n - 1, pr + 3);
+          const minC = Math.max(0, pc - 3);
+          const maxC = Math.min(n - 1, pc + 3);
+          for (let r = minR; r <= maxR; r++) {
+            for (let c = minC; c <= maxC; c++) {
+              const dist = Math.abs(r - pr) + Math.abs(c - pc);
+              if (dist < 1 || dist > 3) continue;
+              const neighborEl = getCellEl(r, c);
+              if (!neighborEl || typeof neighborEl.animate !== 'function') continue;
+
+              const dr = r - pr;
+              const dc = c - pc;
+              const len = Math.hypot(dc, dr) || 1;
+              const pushPx = 3.5 / dist;
+              const tx = (dc / len) * pushPx;
+              const ty = (dr / len) * pushPx;
+              const scaleKick = dist === 1 ? 0.945 : dist === 2 ? 0.972 : 0.986;
+              const reboundScale = dist === 1 ? 1.028 : dist === 2 ? 1.014 : 1.006;
+
+              neighborEl.animate(
+                [
+                  { transform: 'translate3d(0, 0, 0) scale(1)' },
+                  {
+                    transform: `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${scaleKick})`,
+                    offset: 0.34,
+                  },
+                  {
+                    transform: `translate3d(${(-tx * 0.25).toFixed(2)}px, ${(-ty * 0.25).toFixed(2)}px, 0) scale(${reboundScale})`,
+                    offset: 0.72,
+                  },
+                  { transform: 'translate3d(0, 0, 0) scale(1)' },
+                ],
+                {
+                  duration: 290 + dist * 28,
+                  delay: (dist - 1) * 28,
+                  easing: 'cubic-bezier(0.22, 1.45, 0.36, 1)',
+                },
+              );
+            }
+          }
+        }
+
+        // Flying Golden Orb Trail from placed mouse -> matching Region Tray slot
+        const slotEl =
+          regionTrayRef.current?.querySelector<HTMLElement>(
+            `[data-region-slot="${placedReg}"]`,
+          ) ?? null;
+        if (el && slotEl) {
+          emitFxTrail(el, slotEl, { color: regColor, duration: 0.36, variant: 'orb' });
+          const landedCount = solvedRegionCount;
+          scheduleFx(() => {
+            soundEngine.playRegionOrbLand(landedCount);
+            const liveSlotEl =
+              regionTrayRef.current?.querySelector<HTMLElement>(
+                `[data-region-slot="${placedReg}"]`,
+              ) ?? slotEl;
+            if (
+              liveSlotEl &&
+              typeof liveSlotEl.animate === 'function' &&
+              !prefersReducedMotion()
+            ) {
+              liveSlotEl.animate(
+                [
+                  { transform: 'scale(1) translateY(0)' },
+                  { transform: 'scale(1.36) translateY(-4px)', offset: 0.4 },
+                  { transform: 'scale(0.92) translateY(1px)', offset: 0.72 },
+                  { transform: 'scale(1) translateY(0)' },
+                ],
+                { duration: 340, easing: 'cubic-bezier(0.22, 1.55, 0.36, 1)' },
+              );
+            }
+          }, 340);
         }
 
         // Sparkling line-clear wave radiating outward along the cleared row and column
@@ -144,10 +260,10 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
         for (let d = 1; d < n; d++) {
           if (n >= 8 && d > 2 && d % 2 === 1) continue;
           const ring: Coord[] = [
-            { row: lastPlacedCell.row, col: lastPlacedCell.col - d },
-            { row: lastPlacedCell.row, col: lastPlacedCell.col + d },
-            { row: lastPlacedCell.row - d, col: lastPlacedCell.col },
-            { row: lastPlacedCell.row + d, col: lastPlacedCell.col },
+            { row: pr, col: pc - d },
+            { row: pr, col: pc + d },
+            { row: pr - d, col: pc },
+            { row: pr + d, col: pc },
           ];
           for (const pos of ring) {
             if (pos.row >= 0 && pos.row < n && pos.col >= 0 && pos.col < n) {
@@ -226,6 +342,19 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
           emitFxFromElement(getCellEl(pos.row, pos.col), 'sweep', { color: '#F8C646' });
         }, idx * 85);
       });
+      if (lastSweepCells.length >= 2) {
+        for (let i = 1; i < lastSweepCells.length; i++) {
+          const prev = lastSweepCells[i - 1];
+          const curr = lastSweepCells[i];
+          scheduleFx(() => {
+            emitFxTrail(
+              getCellEl(prev.row, prev.col),
+              getCellEl(curr.row, curr.col),
+              { color: '#F8C646', duration: 0.24, variant: 'sweep' },
+            );
+          }, (i - 1) * 85);
+        }
+      }
       return;
     }
 
@@ -247,6 +376,7 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
     palette.regionColors,
     puzzle.regions,
     scheduleFx,
+    solvedRegionCount,
   ]);
 
   // Dramatic Win Wave: confetti cannon + staggered star bursts on every solution mouse
@@ -331,25 +461,6 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
     },
     [equippedMouse, settings.varietyMix, unlockedMice],
   );
-
-  // Solved regions flip to mouse faces and sort to the front of the docked tray
-  const regionProgress = useMemo(() => {
-    const solvedRegs = new Set<number>();
-    for (let r = 0; r < n; r++) {
-      for (let c = 0; c < n; c++) {
-        if (cells[r][c] === 'mouse') {
-          solvedRegs.add(puzzle.regions[r][c]);
-        }
-      }
-    }
-    const items = Array.from({ length: n }, (_, reg) => ({
-      reg,
-      solved: solvedRegs.has(reg),
-      color: palette.regionColors[reg % palette.regionColors.length],
-    }));
-    items.sort((a, b) => Number(b.solved) - Number(a.solved) || a.reg - b.reg);
-    return items;
-  }, [cells, n, palette.regionColors, puzzle.regions]);
 
   const handleRegionTrayPing = (reg: number, color: string, el: HTMLElement) => {
     soundEngine.playButtonTap();
@@ -705,6 +816,23 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
   const activeGuide = game.status === 'playing' ? hoveredCell : null;
   const activeRegionPing = pingedRegion ?? hoveredRegion;
 
+  const comboTier =
+    game.status === 'playing'
+      ? game.combo >= 5
+        ? 4
+        : game.combo === 4
+          ? 3
+          : game.combo === 3
+            ? 2
+            : game.combo === 2
+              ? 1
+              : 0
+      : 0;
+  const justSolvedRegion =
+    (lastEvent === 'place-mouse' || lastEvent === 'win') && lastPlacedCell
+      ? puzzle.regions[lastPlacedCell.row][lastPlacedCell.col]
+      : null;
+
   const tileGap = n >= 9 ? 2.5 : n >= 7 ? 3 : 4;
   const tileRadius = n >= 9 ? 5 : n >= 7 ? 6 : 8;
   const rowDropStep = n >= 9 ? 22 : n >= 7 ? 26 : 32;
@@ -718,35 +846,44 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
       onPointerLeave={finishDrag}
     >
       {/* Docked top white tab: interactive region badges that ping their color tiles on hover/tap */}
-      <div className="region-tray" aria-label="Color regions progress">
-        {regionProgress.map((item, idx) => (
-          <button
-            key={item.reg}
-            type="button"
-            className={`region-tray-slot region-tray-slot-btn ${
-              isEntering ? 'region-tray-slot--enter' : ''
-            } ${activeRegionPing === item.reg ? 'region-tray-slot--active' : ''}`}
-            style={{ '--slot-delay': `${idx * 24}ms` } as CSSProperties}
-            aria-label={`Region ${item.reg + 1}, ${item.solved ? 'solved' : 'unsolved'}. Tap to highlight region tiles`}
-            title={`Highlight color region ${item.reg + 1}`}
-            onClick={(e) => handleRegionTrayPing(item.reg, item.color, e.currentTarget)}
-            onPointerEnter={(e) => {
-              if (e.pointerType === 'mouse') setHoveredRegion(item.reg);
-            }}
-            onPointerLeave={() => setHoveredRegion(null)}
-          >
-            <RegionProgressMouse
-              color={item.color}
-              solved={item.solved}
-              mouse={getMouseForRegion(item.reg)}
-            />
-          </button>
-        ))}
+      <div ref={regionTrayRef} className="region-tray" aria-label="Color regions progress">
+        {regionProgress.map((item, idx) => {
+          const isFinalUnsolved =
+            !isEntering && unsolvedCount === 1 && game.status === 'playing' && !item.solved;
+          return (
+            <button
+              key={item.reg}
+              type="button"
+              data-region-slot={item.reg}
+              className={`region-tray-slot region-tray-slot-btn ${
+                isEntering ? 'region-tray-slot--enter' : ''
+              } ${activeRegionPing === item.reg ? 'region-tray-slot--active' : ''} ${
+                isFinalUnsolved ? 'region-tray-slot--final' : ''
+              }`}
+              style={{ '--slot-delay': `${idx * 24}ms` } as CSSProperties}
+              aria-label={`Region ${item.reg + 1}, ${item.solved ? 'solved' : 'unsolved'}. Tap to highlight region tiles`}
+              title={`Highlight color region ${item.reg + 1}`}
+              onClick={(e) => handleRegionTrayPing(item.reg, item.color, e.currentTarget)}
+              onPointerEnter={(e) => {
+                if (e.pointerType === 'mouse') setHoveredRegion(item.reg);
+              }}
+              onPointerLeave={() => setHoveredRegion(null)}
+            >
+              <RegionProgressMouse
+                color={item.color}
+                solved={item.solved}
+                mouse={getMouseForRegion(item.reg)}
+              />
+            </button>
+          );
+        })}
       </div>
 
       {/* Crisp white rounded board card with soft rounded matte tiles */}
       <div
-        className={`board-card ${isBoardShaking ? 'board-card--shake' : ''}`}
+        className={`board-card ${isBoardShaking ? 'board-card--shake' : ''} ${
+          comboTier > 0 ? `board-card--combo-${comboTier}` : ''
+        } ${game.status === 'won' ? 'board-card--won' : ''}`}
         style={{ backgroundColor: palette.boardBg }}
       >
         <div
@@ -788,6 +925,7 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
                 Boolean(lastPlacedCell) &&
                 !isJustPlaced &&
                 (lastPlacedCell!.row === r || lastPlacedCell!.col === c);
+              const isJustSolvedRegionTile = justSolvedRegion !== null && reg === justSolvedRegion;
               const isFreshManualX = markedXSet.has(key) && displayCell === 'x';
               const isAutoX = autoXSet.has(key) && displayCell === 'x';
               const sweepIdx = sweepIndexMap.get(key);
@@ -815,6 +953,13 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
                   : isSweptX
                     ? sweepIdx * 80
                     : 0;
+              const sheenDelayMs =
+                isJustSolvedRegionTile && lastPlacedCell
+                  ? Math.min(
+                      (Math.abs(r - lastPlacedCell.row) + Math.abs(c - lastPlacedCell.col)) * 30,
+                      210,
+                    )
+                  : 0;
 
               // Bottom rows drop in first with lively column stagger (<= 240ms + 500ms anim = 740ms < 800ms settle)
               const dropDelayMs = Math.min(
@@ -883,6 +1028,15 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
                     <RegionPattern regionIdx={reg % 10} color={palette.patternColor} />
                   )}
 
+                  {isJustSolvedRegionTile && (
+                    <span
+                      key={`reg-sheen-${eventSeq}`}
+                      className="tile-region-sheen"
+                      style={{ '--sheen-delay': `${sheenDelayMs}ms` } as CSSProperties}
+                      aria-hidden="true"
+                    />
+                  )}
+
                   {isInJustClearedLine && (
                     <span
                       key={`glint-${eventSeq}`}
@@ -899,6 +1053,12 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
                       style={{ animationDelay: `${autoXDelayMs}ms` }}
                       aria-hidden="true"
                     />
+                  )}
+
+                  {isHolding && (
+                    <svg className="tile-hold-ring" viewBox="0 0 40 40" aria-hidden="true">
+                      <circle cx="20" cy="20" r="16" />
+                    </svg>
                   )}
 
                   {isHintTarget && <span className="tile-hint-beacon" aria-hidden="true" />}
@@ -1021,6 +1181,8 @@ export function Board({ game, settings, unlockedMice, isGenerating, dispatch }: 
             }),
           )}
         </div>
+
+        {game.status === 'won' && <span className="board-win-shimmer" aria-hidden="true" />}
 
         {isGenerating && (
           <div className="board-loading-overlay" role="status" aria-live="polite">
